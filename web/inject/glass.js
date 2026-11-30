@@ -57,8 +57,45 @@
 
   var EASE = 'cubic-bezier(0.25, 1, 0.4, 1)';   // samme kurve som baren (--ease-soft)
   window.__nioGlassCfg = cfg;
-  // anim > 0: gli selv til de nye målene på anim ms (i stedet for at baren sender mål hvert bilde).
-  // Forvrengningen er av mens glasset endrer størrelse – den er dyr å regne ut på nytt for hver størrelse.
+
+  function makeEl() {
+    // Faste egenskaper settes én gang; etterpå endres bare det som faktisk endrer seg
+    var el = doc.createElement('div');
+    css(el, {
+      position: 'fixed', display: 'block', left: '0', top: '0', margin: '0', padding: '0', border: '0',
+      overflow: 'hidden', isolation: 'isolate', background: 'transparent', 'box-shadow': 'none',
+      opacity: '1', 'pointer-events': 'none', 'will-change': 'transform, opacity', transition: 'none',
+      'transform-origin': '0 0',
+    });
+    el.__nio = {};
+    return el;
+  }
+  function setProps(el, g, rad, bf, flt) {
+    var last = el.__nio;
+    var w = g.w + 'px', h = g.h + 'px', r = rad + 'px', tr = 'translate3d(' + g.x + 'px,' + g.y + 'px,0)';
+    if (last.w !== w) { el.style.setProperty('width', w, 'important'); last.w = w; }
+    if (last.h !== h) { el.style.setProperty('height', h, 'important'); last.h = h; }
+    if (last.rad !== r) { el.style.setProperty('border-radius', r, 'important'); last.rad = r; }
+    if (last.tr !== tr) { el.style.setProperty('transform', tr, 'important'); last.tr = tr; }
+    if (last.bf !== bf) { el.style.setProperty('-webkit-backdrop-filter', bf, 'important'); el.style.setProperty('backdrop-filter', bf, 'important'); last.bf = bf; }
+    if (last.flt !== flt) { el.style.setProperty('filter', flt, 'important'); last.flt = flt; }
+    last.g = g;
+  }
+  function lerp(a, b, t) { return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t }; }
+  // Glasset står på g, men vises som om det sto på p (flytting + skalering, ingen ny utregning av formen)
+  function xf(g, p) { return 'translate3d(' + p.x + 'px,' + p.y + 'px,0) scale(' + (p.w / g.w) + ',' + (p.h / g.h) + ')'; }
+  function fadeOut(el, anim) {
+    el.__ghost = true;
+    var done = function () { if (el.parentNode) el.remove(); };
+    try {
+      el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.15 }, { opacity: 0, offset: 0.75 }, { opacity: 0 }], { duration: anim, fill: 'forwards' }).onfinish = done;
+    } catch (e) { done(); }
+    setTimeout(done, anim + 200);
+  }
+
+  // anim > 0: bytt form ved å tone den gamle ut og den nye inn mens de glir mot hverandre –
+  // akkurat som baren (bar.js morphBar). Bare flytting og gjennomsiktighet, så skjermkortet gjør
+  // jobben alene, og forvrengningen er på hele tiden.
   window.__nioGlassLayout = function (anim) {
     var c = window.__nioGlassCfg;
     if (!c) return;
@@ -73,65 +110,45 @@
     if (map && map.getAttribute('scale') !== sc) map.setAttribute('scale', sc);
 
     var kids = [];
-    for (var n = root.firstChild; n; n = n.nextSibling) if (n.nodeName === 'DIV') kids.push(n);
+    for (var n = root.firstChild; n; n = n.nextSibling) if (n.nodeName === 'DIV' && !n.__ghost) kids.push(n);
     for (var i = 0; i < c.rects.length; i++) {
       var r = c.rects[i];
-      var el = kids[i];
-      var isNew = !el;
-      if (isNew) {
-        // Faste egenskaper settes én gang; bare posisjon og størrelse endres senere
-        el = doc.createElement('div');
-        css(el, {
-          position: 'fixed', display: 'block', left: '0', top: '0', margin: '0', padding: '0', border: '0',
-          overflow: 'hidden', isolation: 'isolate', background: 'transparent', 'box-shadow': 'none',
-          opacity: anim ? '0' : '1', 'pointer-events': 'none', 'will-change': 'transform', transition: 'none',
-        });
-        root.appendChild(el);
-      }
-      var blur = (r[5] || c.blur) * k;
-      var bf = 'blur(' + blur + 'px) saturate(' + c.saturate + '%)';
+      var g = { x: ox + r[0] * k, y: oy + (r[1] - c.offsetY) * k, w: r[2] * k, h: r[3] * k };
+      var rad = r[4] * k;
+      var bf = 'blur(' + ((r[5] || c.blur) * k) + 'px) saturate(' + c.saturate + '%)';
       var flt = c.distortion > 0 && !r[6] ? 'url(#' + FILTER + ')' : 'none';   // r[6]: bare blur, ingen forvrengning
-      var w = (r[2] * k) + 'px', h = (r[3] * k) + 'px', rad = (r[4] * k) + 'px';
-      var tr = 'translate3d(' + (ox + r[0] * k) + 'px,' + (oy + (r[1] - c.offsetY) * k) + 'px,0)';
-      var last = el.__nio || (el.__nio = {});
-      var moves = !isNew && (last.w !== w || last.h !== h || last.tr !== tr || last.rad !== rad);
+      var el = kids[i];
 
-      if (anim && moves) {
-        el.style.setProperty('transition', 'width ' + anim + 'ms ' + EASE + ', height ' + anim + 'ms ' + EASE +
-          ', transform ' + anim + 'ms ' + EASE + ', border-radius ' + anim + 'ms ' + EASE, 'important');
-        last.anim = true;
-      } else if (!anim && last.anim && moves) {   // ny plassering uten animasjon: hopp dit
-        el.style.setProperty('transition', 'none', 'important');
-        last.anim = false;
+      if (!el) {
+        el = makeEl();
+        root.appendChild(el);
+        setProps(el, g, rad, bf, flt);
+        if (anim) { try { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: anim }); } catch (e) {} }
+        continue;
       }
-      // Bare skriv det som faktisk er endret
-      if (last.w !== w) { el.style.setProperty('width', w, 'important'); last.w = w; }
-      if (last.h !== h) { el.style.setProperty('height', h, 'important'); last.h = h; }
-      if (last.rad !== rad) { el.style.setProperty('border-radius', rad, 'important'); last.rad = rad; }
-      if (last.tr !== tr) { el.style.setProperty('transform', tr, 'important'); last.tr = tr; }
-      if (last.bf !== bf) { el.style.setProperty('-webkit-backdrop-filter', bf, 'important'); el.style.setProperty('backdrop-filter', bf, 'important'); last.bf = bf; }
-
-      // Forvrengning: av under bevegelse, på igjen når glasset står stille.
-      // Ingen endring i mål: la en pågående animasjon gjøre seg ferdig.
-      if (!anim && !moves && !isNew && el.__nioT) continue;
-      clearTimeout(el.__nioT); el.__nioT = 0;
-      var want = (anim && (moves || isNew)) ? 'none' : flt;
-      if (last.flt !== want) { el.style.setProperty('filter', want, 'important'); last.flt = want; }
-      if (want !== flt) {
-        el.__nioT = setTimeout((function (e, f2) { return function () {
-          e.__nioT = 0;
-          e.style.setProperty('transition', 'none', 'important'); e.__nio.anim = false;
-          e.style.setProperty('filter', f2, 'important'); e.__nio.flt = f2;
-        }; })(el, flt), anim + 30);
+      var a = el.__nio.g;
+      var moves = !a || a.x !== g.x || a.y !== g.y || a.w !== g.w || a.h !== g.h || el.__nio.rad !== rad + 'px';
+      if (!anim || !moves || !a || !a.w || !a.h || !g.w || !g.h) {
+        if (!anim && moves) el.getAnimations().forEach(function (x) { x.finish(); });
+        setProps(el, g, rad, bf, flt);
+        continue;
       }
-      if (isNew && anim) {
-        void el.offsetWidth;                      // start fra usynlig og ton inn
-        el.style.setProperty('transition', 'opacity ' + anim + 'ms ease', 'important');
-        el.style.setProperty('opacity', '1', 'important');
-        last.anim = true;
-      }
+      // Gammel form: tones ut og glir mot den nye
+      var old = el;
+      try { old.animate([{ transform: xf(a, a) }, { transform: xf(a, lerp(a, g, 0.6)) }], { duration: anim, easing: EASE, fill: 'forwards' }); } catch (e) {}
+      fadeOut(old, anim);
+      // Ny form: står allerede på riktig sted, tones inn fra litt nærmere den gamle
+      el = makeEl();
+      root.insertBefore(el, old.nextSibling);
+      setProps(el, g, rad, bf, flt);
+      try {
+        el.animate([{ transform: xf(g, lerp(a, g, 0.4)) }, { transform: xf(g, g) }], { duration: anim, easing: EASE });
+        el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }], { duration: anim });
+      } catch (e) {}
     }
-    for (var j = c.rects.length; j < kids.length; j++) kids[j].remove();
+    for (var j = c.rects.length; j < kids.length; j++) {
+      if (anim) fadeOut(kids[j], anim); else kids[j].remove();
+    }
   };
   // Raske oppdateringer fra Android uten å sende hele denne filen på nytt.
   // Svarer 0 hvis glasset er borte (ny side), så Android legger det inn igjen.
