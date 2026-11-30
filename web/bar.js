@@ -58,22 +58,10 @@
     const n = state.tabs.length > 99 ? '∞' : String(state.tabs.length || 1);
     document.querySelectorAll('.tabNum').forEach((t) => (t.textContent = n));
     if (state.version) $('versionText').textContent = 'Nio Browser ' + state.version;
-    const applyHome = () => {
-      body.classList.toggle('is-home', !!state.isHome);
-      $('bar').classList.toggle('is-homebar', !!state.isHome);
-      if (state.isHome && body.classList.contains('compact')) applyCompact(false);
-    };
-    if (wasHome !== state.isHome) { morphBar(applyHome, 420); trackRegions(420); }
-    else {
-      applyHome();
-      if (body.classList.contains('compact')) {
-        const w = compactWidth() + 'px';
-        if (w !== document.documentElement.style.getPropertyValue('--bar-w')) {
-          morphBar(() => document.documentElement.style.setProperty('--bar-w', w), 300);
-          trackRegions(300);
-        }
-      }
-    }
+    body.classList.toggle('is-home', !!state.isHome);
+    if (state.isHome) setCompact(false);
+    else if (body.classList.contains('compact')) sizeCompact();
+    if (wasHome !== state.isHome) trackRegions(600);
     if (openPage === 'tabsPage') renderTabs();
     if (openPage === 'bookmarksPage') renderBookmarks();
   };
@@ -85,73 +73,18 @@
   };
 
   // ---------- Liten bar når du blar nedover ----------
-  function compactWidth() {
+  function sizeCompact() {
     const m = $('measure');
     m.textContent = $('fieldText').textContent;
-    return Math.min(window.innerWidth - 20, Math.max(140, m.offsetWidth + 52));
-  }
-  function applyCompact(on) {
-    if (on) document.documentElement.style.setProperty('--bar-w', compactWidth() + 'px');
-    else document.documentElement.style.removeProperty('--bar-w');
-    body.classList.toggle('compact', on);
-    $('bar').classList.toggle('is-compact', on);
+    const w = Math.min(window.innerWidth - 20, Math.max(140, m.offsetWidth + 52));
+    document.documentElement.style.setProperty('--bar-w', w + 'px');
   }
   function setCompact(on) {
     if (on && (state.isHome || openPage || menuOpen)) on = false;
     if (body.classList.contains('compact') === on) return;
-    morphBar(() => applyCompact(on), 440);
-    trackRegions(440);
-  }
-
-  // ---------- Formbytte uten layout-animasjon ----------
-  // Baren får ny form med én gang. En kopi av den gamle tones ut mens den nye tones inn,
-  // og begge glir mot hverandre – bare flytting og gjennomsiktighet, som skjermkortet gjør
-  // alene. Derfor hakker det ikke selv om en tung nettside laster samtidig.
-  // glass.js gjør nøyaktig det samme med glasset i nettsiden (samme tall, samme kurve).
-  const EASE = 'cubic-bezier(0.25, 1, 0.4, 1)';
-  const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
-  const box = (r) => ({ x: r.left, y: r.top, w: r.width, h: r.height });
-  const xf = (from, to) => `translate(${to.x - from.x}px, ${to.y - from.y}px) scale(${to.w / from.w}, ${to.h / from.h})`;
-  function morphBar(change, ms) {
-    const bar = $('bar');
-    document.querySelectorAll('.bar-ghost, .bar-morph').forEach((g) => g.remove());
-    bar.getAnimations({ subtree: true }).forEach((a) => { if (a.id === 'morph') a.cancel(); });
-    bar.classList.remove('morphing');
-    const hidden = body.classList.contains('page-open') || body.classList.contains('searching') || body.classList.contains('tabs-open');
-    const a = box(bar.getBoundingClientRect());
-    const ra = parseFloat(getComputedStyle(bar).borderTopLeftRadius) || 0;
-    if (hidden || !a.w) { change(); return; }
-    // Innholdet i den gamle formen (uten bakgrunn) tones raskt ut der det står
-    const ghost = bar.cloneNode(true);
-    ghost.removeAttribute('id');
-    ghost.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
-    ghost.classList.add('bar-ghost', 'morphing');
-    ghost.setAttribute('aria-hidden', 'true');
-    Object.assign(ghost.style, { left: a.x + 'px', top: a.y + 'px', bottom: 'auto', width: a.w + 'px', height: a.h + 'px', transform: 'none' });
-    bar.parentNode.insertBefore(ghost, bar);
-    change();
-    const b = box(bar.getBoundingClientRect());
-    const rb = parseFloat(getComputedStyle(bar).borderTopLeftRadius) || 0;
-    if (!b.w || !b.h) { ghost.remove(); return; }
-    // Bakgrunnen: én flate som klippes fra gammel til ny form (samme som glasset i nettsiden)
-    const U = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) };
-    U.w = Math.max(a.x + a.w, b.x + b.w) - U.x; U.h = Math.max(a.y + a.h, b.y + b.h) - U.y;
-    const inset = (r, rad) => `inset(${r.y - U.y}px ${U.x + U.w - r.x - r.w}px ${U.y + U.h - r.y - r.h}px ${r.x - U.x}px round ${rad}px)`;
-    const bg = document.createElement('div');
-    bg.className = bar.className.replace(/\bmorphing\b/, '') + ' bar-morph';
-    bg.setAttribute('aria-hidden', 'true');
-    bg.innerHTML = '<div class="lg__tint"></div>';
-    Object.assign(bg.style, { left: U.x + 'px', top: U.y + 'px', bottom: 'auto', width: U.w + 'px', height: U.h + 'px', borderRadius: '0', boxShadow: 'none', transform: 'none' });
-    bar.parentNode.insertBefore(bg, ghost);
-    bar.classList.add('morphing');
-    bg.animate([{ clipPath: inset(a, ra) }, { clipPath: inset(b, rb) }], { duration: ms, easing: EASE, fill: 'forwards' });
-    ghost.animate([{ opacity: 1 }, { opacity: 0, offset: 0.3 }, { opacity: 0 }], { duration: ms, fill: 'forwards' });
-    const content = bar.querySelector('.lg__content');
-    const c1 = content.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], { duration: ms });
-    c1.id = 'morph';
-    const done = () => { bg.remove(); ghost.remove(); bar.classList.remove('morphing'); };
-    clearTimeout(morphBar.t);
-    morphBar.t = setTimeout(done, ms + 20);
+    if (on) sizeCompact(); else document.documentElement.style.removeProperty('--bar-w');
+    body.classList.toggle('compact', on);
+    trackRegions(650);
   }
   window.__scrollMode = function (compact) { setCompact(!!compact); };
 
@@ -198,14 +131,14 @@
     $('bookmarkLabel').textContent = isBookmarked(state.url) ? 'Fjern bokmerke' : 'Legg til bokmerke';
     menuPop.hidden = false; scrim.hidden = false;
     requestAnimationFrame(() => { menuPop.classList.add('is-open'); scrim.classList.add('is-open'); });
-    trackRegions(220);
+    trackRegions(300);
   }
   function closeMenu() {
     if (!menuOpen) return;
     menuOpen = false;
     menuPop.classList.remove('is-open'); scrim.classList.remove('is-open');
     setTimeout(() => { if (!menuOpen) { menuPop.hidden = true; scrim.hidden = true; reportRegions(); } }, 200);
-    trackRegions(200);
+    trackRegions(250);
   }
   function toggleMenu() { if (menuOpen) closeMenu(); else openMenu(); }
   scrim.addEventListener('pointerdown', closeMenu);
@@ -237,7 +170,7 @@
     body.classList.add('page-open');
     p.hidden = false;
     requestAnimationFrame(() => requestAnimationFrame(() => p.classList.add('is-open')));
-    trackRegions(250);
+    trackRegions(600);
   }
   function closePage() {
     if (!openPage) return;
@@ -249,7 +182,7 @@
     openPage = null;
     body.classList.remove('searching', 'tabs-open', 'page-open');
     setTimeout(() => { if (!openPage) { p.hidden = true; reportRegions(); } }, 300);
-    trackRegions(250);
+    trackRegions(500);
   }
   function togglePage(id) { if (openPage === id) closePage(); else openPageById(id); }
   function closeAll() { closeMenu(); closePage(); }
@@ -978,7 +911,7 @@
     upd.style.bottom = window.innerHeight - $('bar').getBoundingClientRect().top + 10 + 'px';
     upd.hidden = false;
     requestAnimationFrame(() => upd.classList.add('is-open'));
-    trackRegions(450);
+    trackRegions(600);
   };
   function hideUpdate() { upd.classList.remove('is-open'); setTimeout(() => { upd.hidden = true; reportRegions(); }, 300); trackRegions(350); }
   $('updateBtn').addEventListener('click', () => { hideUpdate(); Native.installUpdate(); });
@@ -991,26 +924,9 @@
     const r = el.getBoundingClientRect();
     return [r.left, r.top, r.width, r.height, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0];
   }
-  // Hvor havner elementet når animasjonen er ferdig? Måles på en usynlig kopi uten animasjon.
-  function finalRectOf(el, extraClass) {
-    const c = el.cloneNode(true);
-    c.removeAttribute('id');
-    c.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
-    c.hidden = false;
-    c.classList.add('no-anim');
-    if (extraClass) c.classList.add(extraClass);
-    c.style.visibility = 'hidden';
-    c.style.pointerEvents = 'none';
-    el.parentNode.appendChild(c);
-    const r = rectOf(c);
-    c.remove();
-    return r;
-  }
   const full = () => [0, 0, window.innerWidth, window.innerHeight, 0, 30];
-  let lastKey = '';
-  // anim > 0: send sluttposisjonen én gang, så animerer glasset i nettsiden seg selv dit
-  function reportRegions(anim) {
-    const R = anim ? finalRectOf : rectOf;
+  let lastJson = '';
+  function reportRegions() {
     let blur, hit;
     if (openPage) {
       const page = $(openPage);
@@ -1018,41 +934,29 @@
       blur = [page.classList.contains('page--light') ? [0, 0, window.innerWidth, window.innerHeight, 0, 24, 1] : full()];
       hit = [full()];
     } else {
-      const bar = R($('bar'));
+      const bar = rectOf($('bar'));
       // Hjemmesiden: hvit bar med bare blur (r[6] = ingen forvrengning)
       const soft = (r) => (state.isHome ? r.concat([14, 1]) : r);
       blur = [soft(bar)]; hit = [bar];
-      if (menuOpen) { blur.push(soft(anim ? finalRectOf(menuPop, 'is-open') : rectOf(menuPop))); hit = [full()]; }
-      if (!upd.hidden) { const u = anim ? finalRectOf(upd, 'is-open') : rectOf(upd); blur.push(u); hit.push(u); }
+      if (menuOpen) { blur.push(soft(rectOf(menuPop))); hit = [full()]; }
+      if (!upd.hidden) { blur.push(rectOf(upd)); hit.push(rectOf(upd)); }
     }
-    const key = JSON.stringify({ hit, blur, vw: window.innerWidth, sheet: !!(openPage || menuOpen) });
-    if (key === lastKey) return;
-    lastKey = key;
-    Native.setRegions(key.slice(0, -1) + ',"anim":' + (anim || 0) + '}');
+    const json = JSON.stringify({ hit, blur, vw: window.innerWidth, sheet: !!(openPage || menuOpen) });
+    if (json !== lastJson) { lastJson = json; Native.setRegions(json); }
   }
-  let settleTimer = 0, animUntil = 0;
+  let trackUntil = 0, tracking = false;
   function trackRegions(ms) {
-    animUntil = performance.now() + ms;
-    reportRegions(ms);
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => reportRegions(0), ms + 40);   // rett opp til slutt, uten animasjon
+    trackUntil = Math.max(trackUntil, performance.now() + ms);
+    if (tracking) return;
+    tracking = true;
+    (function loop() {
+      reportRegions();
+      if (performance.now() < trackUntil) requestAnimationFrame(loop);
+      else tracking = false;
+    })();
   }
-  window.addEventListener('resize', () => trackRegions(250));
-  new ResizeObserver(() => { if (performance.now() > animUntil) trackRegions(450); }).observe($('bar'));
-
-  // Tegn menyen én gang usynlig ved oppstart, så første trykk på ⋮ ikke hakker
-  setTimeout(() => {
-    if (menuOpen) return;
-    menuPop.style.visibility = 'hidden';
-    menuPop.hidden = false;
-    menuPop.classList.add('is-open', 'no-anim');
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (menuOpen) { menuPop.style.visibility = ''; menuPop.classList.remove('no-anim'); return; }
-      menuPop.classList.remove('is-open', 'no-anim');
-      menuPop.hidden = true;
-      menuPop.style.visibility = '';
-    }));
-  }, 1200);
+  window.addEventListener('resize', () => trackRegions(400));
+  new ResizeObserver(() => trackRegions(100)).observe($('bar'));
 
   reportRegions();
   Native.ready();

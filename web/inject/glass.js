@@ -55,44 +55,10 @@
     window.addEventListener('resize', relayout);
   }
 
-  var EASE = 'cubic-bezier(0.25, 1, 0.4, 1)';   // samme kurve som baren (--ease-soft)
   window.__nioGlassCfg = cfg;
-
-  function makeEl() {
-    // Faste egenskaper settes én gang; etterpå endres bare det som faktisk endrer seg
-    var el = doc.createElement('div');
-    css(el, {
-      position: 'fixed', display: 'block', left: '0', top: '0', margin: '0', padding: '0', border: '0',
-      overflow: 'hidden', isolation: 'isolate', background: 'transparent', 'box-shadow': 'none',
-      opacity: '1', 'pointer-events': 'none', 'will-change': 'transform', transition: 'none',
-    });
-    el.__nio = {};
-    return el;
-  }
-  function set(el, k, v) {
-    if (el.__nio[k] === v) return;
-    el.__nio[k] = v;
-    el.style.setProperty(k, v, 'important');
-    if (k === 'backdrop-filter') el.style.setProperty('-webkit-backdrop-filter', v, 'important');
-  }
-  // Glasset er en fast flate (boksen B). Formen som vises (S) lages med clip-path, så når baren
-  // blir større eller mindre klippes bare flaten – glasset og forvrengningen regnes ikke ut på nytt
-  // for en ny størrelse, og det er glass hele veien.
-  function place(el, B) {
-    set(el, 'width', B.w + 'px'); set(el, 'height', B.h + 'px');
-    set(el, 'transform', 'translate3d(' + B.x + 'px,' + B.y + 'px,0)');
-    el.__nio.B = B;
-  }
-  function inset(B, s) {
-    return 'inset(' + (s.y - B.y) + 'px ' + (B.x + B.w - s.x - s.w) + 'px ' + (B.y + B.h - s.y - s.h) + 'px ' + (s.x - B.x) + 'px round ' + s.r + 'px)';
-  }
-  function contains(B, s) { return B && s.x >= B.x - 0.5 && s.y >= B.y - 0.5 && s.x + s.w <= B.x + B.w + 0.5 && s.y + s.h <= B.y + B.h + 0.5; }
-  function same(a, b) { return a && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.r === b.r; }
-
-  window.__nioGlassLayout = function (anim) {
+  window.__nioGlassLayout = function () {
     var c = window.__nioGlassCfg;
     if (!c) return;
-    anim = anim | 0;
     var vv = window.visualViewport;
     var vvW = vv ? vv.width : window.innerWidth;
     var k = c.vw > 0 ? vvW / c.vw : 1;           // CSS-piksler i siden per piksel i baren
@@ -103,53 +69,45 @@
     if (map && map.getAttribute('scale') !== sc) map.setAttribute('scale', sc);
 
     var kids = [];
-    for (var n = root.firstChild; n; n = n.nextSibling) if (n.nodeName === 'DIV' && !n.__gone) kids.push(n);
+    for (var n = root.firstChild; n; n = n.nextSibling) if (n.nodeName === 'DIV') kids.push(n);
     for (var i = 0; i < c.rects.length; i++) {
       var r = c.rects[i];
-      var s = { x: ox + r[0] * k, y: oy + (r[1] - c.offsetY) * k, w: r[2] * k, h: r[3] * k, r: r[4] * k };
-      var el = kids[i], isNew = !el;
-      if (isNew) { el = makeEl(); root.appendChild(el); }
-      set(el, 'backdrop-filter', 'blur(' + ((r[5] || c.blur) * k) + 'px) saturate(' + c.saturate + '%)');
-      set(el, 'filter', c.distortion > 0 && !r[6] ? 'url(#' + FILTER + ')' : 'none');   // r[6]: bare blur
-      var last = el.__nio, old = last.S;
-      if (same(old, s)) continue;
-      last.S = s;
-      if (el.__nioA) { el.__nioA.cancel(); el.__nioA = null; }
-
-      if (isNew || !anim || !old) {
-        // Ingen animasjon: flaten er nøyaktig formen
-        if (!contains(last.B, s) || !anim) place(el, { x: s.x, y: s.y, w: s.w, h: s.h });
-        set(el, 'clip-path', inset(last.B, s));
-        if (isNew && anim) { try { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: anim }); } catch (e) {} }
-        continue;
+      var el = kids[i];
+      if (!el) {
+        // Faste egenskaper settes én gang; bare posisjon og størrelse endres underveis
+        el = doc.createElement('div');
+        css(el, {
+          position: 'fixed', display: 'block', left: '0', top: '0', margin: '0', padding: '0', border: '0',
+          overflow: 'hidden', isolation: 'isolate', background: 'transparent', 'box-shadow': 'none',
+          opacity: '1', 'pointer-events': 'none', 'will-change': 'transform',
+        });
+        root.appendChild(el);
       }
-      // Med animasjon: flaten må dekke både gammel og ny form, så klippes den fra den ene til den andre
-      if (!contains(last.B, s)) {
-        var U = { x: Math.min(old.x, s.x), y: Math.min(old.y, s.y) };
-        U.w = Math.max(old.x + old.w, s.x + s.w) - U.x; U.h = Math.max(old.y + old.h, s.y + s.h) - U.y;
-        place(el, U);
-      }
-      var from = inset(last.B, old), to = inset(last.B, s);
-      set(el, 'clip-path', to);
-      try { el.__nioA = el.animate([{ clipPath: from }, { clipPath: to }], { duration: anim, easing: EASE }); } catch (e) {}
+      var blur = (r[5] || c.blur) * k;
+      var bf = 'blur(' + blur + 'px) saturate(' + c.saturate + '%)';
+      var flt = c.distortion > 0 && !r[6] ? 'url(#' + FILTER + ')' : 'none';   // r[6]: bare blur, ingen forvrengning
+      var w = (r[2] * k) + 'px', h = (r[3] * k) + 'px', rad = (r[4] * k) + 'px';
+      var tr = 'translate3d(' + (ox + r[0] * k) + 'px,' + (oy + (r[1] - c.offsetY) * k) + 'px,0)';
+      // Bare skriv det som faktisk er endret (sparer mye arbeid under animasjoner)
+      var last = el.__nio || (el.__nio = {});
+      if (last.w !== w) { el.style.setProperty('width', w, 'important'); last.w = w; }
+      if (last.h !== h) { el.style.setProperty('height', h, 'important'); last.h = h; }
+      if (last.rad !== rad) { el.style.setProperty('border-radius', rad, 'important'); last.rad = rad; }
+      if (last.tr !== tr) { el.style.setProperty('transform', tr, 'important'); last.tr = tr; }
+      if (last.bf !== bf) { el.style.setProperty('-webkit-backdrop-filter', bf, 'important'); el.style.setProperty('backdrop-filter', bf, 'important'); last.bf = bf; }
+      if (last.flt !== flt) { el.style.setProperty('filter', flt, 'important'); last.flt = flt; }
     }
-    for (var j = c.rects.length; j < kids.length; j++) {
-      var gone = kids[j];
-      if (!anim) { gone.remove(); continue; }
-      gone.__gone = true;
-      try { gone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: anim, fill: 'forwards' }); } catch (e) {}
-      setTimeout((function (g) { return function () { g.remove(); }; })(gone), anim + 50);
-    }
+    for (var j = c.rects.length; j < kids.length; j++) kids[j].remove();
   };
   // Raske oppdateringer fra Android uten å sende hele denne filen på nytt.
   // Svarer 0 hvis glasset er borte (ny side), så Android legger det inn igjen.
   window.__nioGlassSet = function (c2) {
     if (!doc.getElementById(ID)) return 0;
     window.__nioGlassCfg = c2;
-    window.__nioGlassLayout(c2.anim);
+    window.__nioGlassLayout();
     return 1;
   };
-  window.__nioGlassLayout(cfg.anim);
+  window.__nioGlassLayout();
 
   // ---------- Hvor lyst er det under baren? ----------
   // Ser på bakgrunnsfargen til elementene der baren ligger. Svarer med et tall
