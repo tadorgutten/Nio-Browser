@@ -64,38 +64,31 @@
     css(el, {
       position: 'fixed', display: 'block', left: '0', top: '0', margin: '0', padding: '0', border: '0',
       overflow: 'hidden', isolation: 'isolate', background: 'transparent', 'box-shadow': 'none',
-      opacity: '1', 'pointer-events': 'none', 'will-change': 'transform, opacity', transition: 'none',
-      'transform-origin': '0 0',
+      opacity: '1', 'pointer-events': 'none', 'will-change': 'transform', transition: 'none',
     });
     el.__nio = {};
     return el;
   }
-  function setProps(el, g, rad, bf, flt) {
-    var last = el.__nio;
-    var w = g.w + 'px', h = g.h + 'px', r = rad + 'px', tr = 'translate3d(' + g.x + 'px,' + g.y + 'px,0)';
-    if (last.w !== w) { el.style.setProperty('width', w, 'important'); last.w = w; }
-    if (last.h !== h) { el.style.setProperty('height', h, 'important'); last.h = h; }
-    if (last.rad !== r) { el.style.setProperty('border-radius', r, 'important'); last.rad = r; }
-    if (last.tr !== tr) { el.style.setProperty('transform', tr, 'important'); last.tr = tr; }
-    if (last.bf !== bf) { el.style.setProperty('-webkit-backdrop-filter', bf, 'important'); el.style.setProperty('backdrop-filter', bf, 'important'); last.bf = bf; }
-    if (last.flt !== flt) { el.style.setProperty('filter', flt, 'important'); last.flt = flt; }
-    last.g = g;
+  function set(el, k, v) {
+    if (el.__nio[k] === v) return;
+    el.__nio[k] = v;
+    el.style.setProperty(k, v, 'important');
+    if (k === 'backdrop-filter') el.style.setProperty('-webkit-backdrop-filter', v, 'important');
   }
-  function lerp(a, b, t) { return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t }; }
-  // Glasset står på g, men vises som om det sto på p (flytting + skalering, ingen ny utregning av formen)
-  function xf(g, p) { return 'translate3d(' + p.x + 'px,' + p.y + 'px,0) scale(' + (p.w / g.w) + ',' + (p.h / g.h) + ')'; }
-  function fadeOut(el, anim) {
-    el.__ghost = true;
-    var done = function () { if (el.parentNode) el.remove(); };
-    try {
-      el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.15 }, { opacity: 0, offset: 0.75 }, { opacity: 0 }], { duration: anim, fill: 'forwards' }).onfinish = done;
-    } catch (e) { done(); }
-    setTimeout(done, anim + 200);
+  // Glasset er en fast flate (boksen B). Formen som vises (S) lages med clip-path, så når baren
+  // blir større eller mindre klippes bare flaten – glasset og forvrengningen regnes ikke ut på nytt
+  // for en ny størrelse, og det er glass hele veien.
+  function place(el, B) {
+    set(el, 'width', B.w + 'px'); set(el, 'height', B.h + 'px');
+    set(el, 'transform', 'translate3d(' + B.x + 'px,' + B.y + 'px,0)');
+    el.__nio.B = B;
   }
+  function inset(B, s) {
+    return 'inset(' + (s.y - B.y) + 'px ' + (B.x + B.w - s.x - s.w) + 'px ' + (B.y + B.h - s.y - s.h) + 'px ' + (s.x - B.x) + 'px round ' + s.r + 'px)';
+  }
+  function contains(B, s) { return B && s.x >= B.x - 0.5 && s.y >= B.y - 0.5 && s.x + s.w <= B.x + B.w + 0.5 && s.y + s.h <= B.y + B.h + 0.5; }
+  function same(a, b) { return a && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.r === b.r; }
 
-  // anim > 0: bytt form ved å tone den gamle ut og den nye inn mens de glir mot hverandre –
-  // akkurat som baren (bar.js morphBar). Bare flytting og gjennomsiktighet, så skjermkortet gjør
-  // jobben alene, og forvrengningen er på hele tiden.
   window.__nioGlassLayout = function (anim) {
     var c = window.__nioGlassCfg;
     if (!c) return;
@@ -110,44 +103,42 @@
     if (map && map.getAttribute('scale') !== sc) map.setAttribute('scale', sc);
 
     var kids = [];
-    for (var n = root.firstChild; n; n = n.nextSibling) if (n.nodeName === 'DIV' && !n.__ghost) kids.push(n);
+    for (var n = root.firstChild; n; n = n.nextSibling) if (n.nodeName === 'DIV' && !n.__gone) kids.push(n);
     for (var i = 0; i < c.rects.length; i++) {
       var r = c.rects[i];
-      var g = { x: ox + r[0] * k, y: oy + (r[1] - c.offsetY) * k, w: r[2] * k, h: r[3] * k };
-      var rad = r[4] * k;
-      var bf = 'blur(' + ((r[5] || c.blur) * k) + 'px) saturate(' + c.saturate + '%)';
-      var flt = c.distortion > 0 && !r[6] ? 'url(#' + FILTER + ')' : 'none';   // r[6]: bare blur, ingen forvrengning
-      var el = kids[i];
+      var s = { x: ox + r[0] * k, y: oy + (r[1] - c.offsetY) * k, w: r[2] * k, h: r[3] * k, r: r[4] * k };
+      var el = kids[i], isNew = !el;
+      if (isNew) { el = makeEl(); root.appendChild(el); }
+      set(el, 'backdrop-filter', 'blur(' + ((r[5] || c.blur) * k) + 'px) saturate(' + c.saturate + '%)');
+      set(el, 'filter', c.distortion > 0 && !r[6] ? 'url(#' + FILTER + ')' : 'none');   // r[6]: bare blur
+      var last = el.__nio, old = last.S;
+      if (same(old, s)) continue;
+      last.S = s;
+      if (el.__nioA) { el.__nioA.cancel(); el.__nioA = null; }
 
-      if (!el) {
-        el = makeEl();
-        root.appendChild(el);
-        setProps(el, g, rad, bf, flt);
-        if (anim) { try { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: anim }); } catch (e) {} }
+      if (isNew || !anim || !old) {
+        // Ingen animasjon: flaten er nøyaktig formen
+        if (!contains(last.B, s) || !anim) place(el, { x: s.x, y: s.y, w: s.w, h: s.h });
+        set(el, 'clip-path', inset(last.B, s));
+        if (isNew && anim) { try { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: anim }); } catch (e) {} }
         continue;
       }
-      var a = el.__nio.g;
-      var moves = !a || a.x !== g.x || a.y !== g.y || a.w !== g.w || a.h !== g.h || el.__nio.rad !== rad + 'px';
-      if (!anim || !moves || !a || !a.w || !a.h || !g.w || !g.h) {
-        if (!anim && moves) el.getAnimations().forEach(function (x) { x.finish(); });
-        setProps(el, g, rad, bf, flt);
-        continue;
+      // Med animasjon: flaten må dekke både gammel og ny form, så klippes den fra den ene til den andre
+      if (!contains(last.B, s)) {
+        var U = { x: Math.min(old.x, s.x), y: Math.min(old.y, s.y) };
+        U.w = Math.max(old.x + old.w, s.x + s.w) - U.x; U.h = Math.max(old.y + old.h, s.y + s.h) - U.y;
+        place(el, U);
       }
-      // Gammel form: tones ut og glir mot den nye
-      var old = el;
-      try { old.animate([{ transform: xf(a, a) }, { transform: xf(a, lerp(a, g, 0.6)) }], { duration: anim, easing: EASE, fill: 'forwards' }); } catch (e) {}
-      fadeOut(old, anim);
-      // Ny form: står allerede på riktig sted, tones inn fra litt nærmere den gamle
-      el = makeEl();
-      root.insertBefore(el, old.nextSibling);
-      setProps(el, g, rad, bf, flt);
-      try {
-        el.animate([{ transform: xf(g, lerp(a, g, 0.4)) }, { transform: xf(g, g) }], { duration: anim, easing: EASE });
-        el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }], { duration: anim });
-      } catch (e) {}
+      var from = inset(last.B, old), to = inset(last.B, s);
+      set(el, 'clip-path', to);
+      try { el.__nioA = el.animate([{ clipPath: from }, { clipPath: to }], { duration: anim, easing: EASE }); } catch (e) {}
     }
     for (var j = c.rects.length; j < kids.length; j++) {
-      if (anim) fadeOut(kids[j], anim); else kids[j].remove();
+      var gone = kids[j];
+      if (!anim) { gone.remove(); continue; }
+      gone.__gone = true;
+      try { gone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: anim, fill: 'forwards' }); } catch (e) {}
+      setTimeout((function (g) { return function () { g.remove(); }; })(gone), anim + 50);
     }
   };
   // Raske oppdateringer fra Android uten å sende hele denne filen på nytt.

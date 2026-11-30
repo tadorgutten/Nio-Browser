@@ -166,7 +166,11 @@ body.menu-open .fold--menu { grid-template-rows: 1fr; opacity: 1; }
 
 /* Baren skjules mens søkesiden er åpen */
 body.page-open .bar, body.searching .bar, body.tabs-open .bar { opacity: 0; transform: translateY(30px); pointer-events: none; }
-.bar-ghost { pointer-events: none !important; transition: none !important; }
+.bar-ghost, .bar-morph { pointer-events: none !important; transition: none !important; }
+.bar-morph { z-index: 9; }
+/* Mens baren bytter form tegnes bakgrunnen av .bar-morph (én flate som klippes) */
+.bar.morphing { box-shadow: none !important; }
+.bar.morphing > .lg__tint, .bar.morphing > .lg__shine { opacity: 0 !important; transition: none !important; }
 
 /* ---------- Helsides glass (faner, bokmerker, innstillinger, søk) ---------- */
 .page {
