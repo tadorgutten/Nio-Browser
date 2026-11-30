@@ -653,3 +653,48 @@ body.sub-open #bmActions, body.sub-open #bmFoot { opacity: 0; pointer-events: no
 /* Overgang hjemmebar <-> menyen nederst på sidene */
 body.bar-instant .bar { transition: none !important; }
 .no-anim-foot .tabs-foot { opacity: 0 !important; transition: none !important; }
+
+/* =========================================================
+   Hjemmebaren: hvit som menyene på sidene, og litt lavere
+   ========================================================= */
+body.is-home .bar { --tint-k: 1; --shine-a: transparent; --shine-b: transparent; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12); }
+body.is-home #menuPop { --tint-k: 1; --shine-a: transparent; --shine-b: transparent; }
+body.is-home .buttons { height: 44px; }
+body.is-home .buttons .btn { height: 44px; }
+body.is-home .buttons .btn svg { width: 25px; height: 25px; }
+
+/* Trykk: rund/litt bred boble (som Samsung) og et lite sprett i ikonet */
+.btn::before { inset: auto; left: 50%; top: 50%; width: 52px; height: 44px; margin: -22px 0 0 -26px; }
+.btn svg { transition: transform 0.45s cubic-bezier(0.34, 1.9, 0.55, 1); }
+.btn.is-pressed svg { transform: scale(1.15); transition: transform 0.3s cubic-bezier(0.34, 1.9, 0.55, 1); }
+
+/* =========================================================
+   Sidene: renere og mindre overskrift
+   ========================================================= */
+.tabs-head { min-height: 48px; padding: 0 0 10px; }
+.tabs-head h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+.page--light .group { border-radius: 22px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
+.page--light .group-label { padding: 18px 16px 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
+.bmrow--two { min-height: 62px; }
+/* Mørk bakgrunn på hjemmesiden: overskrift og tilbake-knapp blir hvite */
+body.is-home.bg-dark .page--light { --page-tint: rgba(18, 18, 24, 0.42); --page-top: rgba(18, 18, 24, 0.55); }
+body.is-home.bg-dark .page--light .tabs-head h1, body.is-home.bg-dark .page--light .tabs-head .icon-plain,
+body.is-home.bg-dark .page--light .tabs-head .text-btn, body.is-home.bg-dark .page--light .tabs-head .selall,
+body.is-home.bg-dark .page--light .group-label, body.is-home.bg-dark .page--light .set__title { color: #fff; }
+
+/* Bare én fane: ingen lukkeknapp */
+.tabx.is-gone { display: none; }
+
+/* =========================================================
+   Innstillinger
+   ========================================================= */
+.set__title { padding: 16px 16px 8px; font-size: 13px; font-weight: 600; color: var(--fg-soft); }
+.bg-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; padding: 16px; }
+.bg-swatch { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; color: var(--fg); }
+.bg-swatch__img { width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); transition: transform 0.2s ease; }
+.bg-swatch:active .bg-swatch__img { transform: scale(0.94); }
+.bg-swatch.is-on .bg-swatch__img { box-shadow: 0 0 0 2.5px var(--accent), inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
+.seg { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(120, 120, 128, 0.12); }
+.seg button { padding: 6px 12px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--fg-soft); }
+.seg button.is-on { background: #fff; color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.set__line { align-items: center; }

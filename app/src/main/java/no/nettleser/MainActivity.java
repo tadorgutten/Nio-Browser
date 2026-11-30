@@ -63,7 +63,9 @@ public class MainActivity extends Activity {
     private JSONArray glassRects = new JSONArray(); // glassflatene fra baren (CSS-px)
     private int glassAnim = 0;
     private String pendingUpdateName = null;
-    private Library lib;                      // ms: glasset animerer seg selv til nye mål (én gang)
+    private Library lib;
+    private float swipeX, swipeY;
+    private boolean swipeDone;                      // ms: glasset animerer seg selv til nye mål (én gang)
     private int uiWidthCss = 0;
     private SharedPreferences settings;
     private UpdateManager updater;
@@ -112,6 +114,16 @@ public class MainActivity extends Activity {
             public boolean dispatchTouchEvent(MotionEvent e) {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
                     if (uiReady) ui.evaluateJavascript("document.activeElement && document.activeElement.blur()", null);
+                    swipeX = e.getX(); swipeY = e.getY(); swipeDone = false;
+                }
+                // Dra opp/ned på siden: baren blir liten/stor selv om siden ikke kan blas
+                if (e.getActionMasked() == MotionEvent.ACTION_MOVE && !swipeDone && !onHome()) {
+                    float dy = e.getY() - swipeY, dx = e.getX() - swipeX;
+                    float slop = 24 * density;
+                    if (Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx) * 1.5f) {
+                        swipeDone = true;
+                        setCompact(dy < 0);
+                    }
                 }
                 return super.dispatchTouchEvent(e);
             }
@@ -228,7 +240,8 @@ public class MainActivity extends Activity {
         WindowInsetsController ic = getWindow().getInsetsController();
         if (ic == null) return;
         int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        ic.setSystemBarsAppearance(!isNight() || onHome() ? light : 0, light);
+        boolean darkHome = onHome() && prefs().getBoolean("homeBgDark", false);
+        ic.setSystemBarsAppearance(darkHome ? 0 : (!isNight() || onHome()) ? light : 0, light);
     }
 
     // ---------------------------------------------------------------------
@@ -268,6 +281,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void stop() { runOnUiThread(() -> { WebView w = web(); if (w != null) w.stopLoading(); }); }
         @JavascriptInterface public String getBookmarks() { return bookmarksJson(); }
         @JavascriptInterface public String getHistory() { return lib.getHistory(); }
+        @JavascriptInterface public String getHomeBg() { return prefs().getString("homeBg", "pastell"); }
+        @JavascriptInterface public void setHomeBg(String id, boolean dark) {
+            prefs().edit().putString("homeBg", id).putBoolean("homeBgDark", dark).apply();
+            runOnUiThread(() -> { for (WebView t : tabs) if (isHomeUrl(t.getUrl())) t.evaluateJavascript("window.__nioRefresh && __nioRefresh()", null); updateBarIcons(); });
+        }
+        @JavascriptInterface public int getTextZoom() { return prefs().getInt("textZoom", 100); }
+        @JavascriptInterface public void setTextZoom(int z) {
+            prefs().edit().putInt("textZoom", z).apply();
+            runOnUiThread(() -> { for (WebView t : tabs) t.getSettings().setTextZoom(z); });
+        }
         @JavascriptInterface public void saveHistory(String json) { lib.saveHistory(json); }
         @JavascriptInterface public String getDownloads() { return lib.getDownloads(); }
         @JavascriptInterface public void openDownload(String id) { runOnUiThread(() -> { if (!lib.openDownload(Long.parseLong(id))) toastUi("Kan ikke åpne filen"); }); }
@@ -505,6 +528,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
+        s.setTextZoom(prefs().getInt("textZoom", 100));   // ikke telefonens skriftstørrelse (den gjorde f.eks. Google for stor)
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
         s.setSupportMultipleWindows(false);
@@ -554,6 +578,10 @@ public class MainActivity extends Activity {
                 Uri u = request.getUrl();
                 if (!HOME_HOST.equals(u.getHost())) return lib.block(u, request.isForMainFrame());
                 String path = u.getPath() == null ? "/" : u.getPath();
+                if (path.equals("/prefs.json")) {
+                    String p = "{\"bg\":" + JSONObject.quote(prefs().getString("homeBg", "pastell")) + "}";
+                    return new WebResourceResponse("application/json", "utf-8", new ByteArrayInputStream(p.getBytes(StandardCharsets.UTF_8)));
+                }
                 if (path.equals("/bookmarks.json")) {
                     return new WebResourceResponse("application/json", "utf-8",
                             new ByteArrayInputStream(bookmarksJson().getBytes(StandardCharsets.UTF_8)));

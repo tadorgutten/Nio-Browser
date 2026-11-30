@@ -194,6 +194,13 @@
       <h1>Innstillinger</h1>
     </header>
     <div class="list">
+      <div class="set__title">Bakgrunn på hjemmesiden</div>
+      <div class="group"><div class="bg-grid" id="bgGrid"></div></div>
+      <div class="set__title">Nettsider</div>
+      <div class="group setcard">
+        <div class="set__line"><span>Tekststørrelse</span><span class="seg" id="zoomSeg"><button data-z="85">85 %</button><button data-z="100">100 %</button><button data-z="115">115 %</button></span></div>
+      </div>
+      <div class="set__title">Om</div>
       <div class="group setcard">
         <div class="set__line"><span>Søkemotor</span><span>Google</span></div>
         <div class="set__line"><span>Tema</span><span>Følger telefonen</span></div>
@@ -288,6 +295,7 @@
   <!-- Brukes til å måle hvor bred den lille baren skal være -->
   <span class="measure" id="measure"></span>
 
+  <script src="home/backgrounds.js"></script>
   <script src="bar.js"></script>
 </body>
 </html>

@@ -172,6 +172,7 @@
     openPage = id;
     if (id === 'bookmarksPage') renderBookmarks();
     if (lists[id]) lists[id].open();
+    if (id === 'settingsPage') renderSettings();
     body.classList.toggle('searching', id === 'searchPage');
     body.classList.toggle('tabs-open', id === 'tabsPage');
     body.classList.add('page-open');
@@ -345,6 +346,7 @@
       const x = row.querySelector('.tabx');
       const showLock = t.locked && !unlockedOnce.has(i);
       x.innerHTML = showLock ? lockIcon : xIcon;
+      x.classList.toggle('is-gone', state.tabs.length < 2);   // minst én fane må være åpen
       x.classList.toggle('is-locked', showLock);
       x.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -1149,6 +1151,27 @@
   }
   const pillOf = (id) => id && $(id) && $(id).querySelector('.tabs-foot .tabs-pill');
   function instantBar() { body.classList.add('bar-instant'); setTimeout(() => body.classList.remove('bar-instant'), 80); }
+
+  // ---------- Innstillinger: bakgrunn og tekststørrelse ----------
+  function setBgClass(id) { body.classList.toggle('bg-dark', !!(window.nioBg && window.nioBg(id).dark)); }
+  function renderSettings() {
+    const cur = Native.getHomeBg() || 'pastell';
+    const grid = $('bgGrid');
+    grid.textContent = '';
+    (window.NIO_BGS || []).forEach((b) => {
+      const el = document.createElement('button');
+      el.className = 'bg-swatch' + (b.id === cur ? ' is-on' : '');
+      const img = document.createElement('span'); img.className = 'bg-swatch__img'; img.style.background = b.css;
+      const name = document.createElement('span'); name.textContent = b.name;
+      el.append(img, name);
+      el.addEventListener('click', () => { Native.setHomeBg(b.id, !!b.dark); setBgClass(b.id); renderSettings(); });
+      grid.appendChild(el);
+    });
+    const z = Native.getTextZoom() || 100;
+    $('zoomSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('is-on', +x.dataset.z === z));
+  }
+  $('zoomSeg').querySelectorAll('button').forEach((x) => x.addEventListener('click', () => { Native.setTextZoom(+x.dataset.z); renderSettings(); }));
+  setBgClass(Native.getHomeBg && Native.getHomeBg());
 
   // ---------- Toast ----------
   let toastTimer = 0;

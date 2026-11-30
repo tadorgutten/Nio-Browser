@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light">
   <title>Nio Browser</title>
   <link rel="stylesheet" href="home.css">
+  <script src="backgrounds.js"></script>
 </head>
 <body>
   <div class="bg" aria-hidden="true"></div>
@@ -16,6 +17,29 @@
   </a>
 
   <main class="main">
+    <!-- Logoen: en glasskule med en ring rundt og en liten stjerne -->
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 96 96">
+        <defs>
+          <linearGradient id="orb" x1="0.15" y1="0.1" x2="0.85" y2="0.95">
+            <stop offset="0" stop-color="#8fb4ff"/><stop offset="0.5" stop-color="#b79cff"/><stop offset="1" stop-color="#ff9fc8"/>
+          </linearGradient>
+          <radialGradient id="shine" cx="0.36" cy="0.3" r="0.55">
+            <stop offset="0" stop-color="#fff" stop-opacity="0.95"/><stop offset="0.45" stop-color="#fff" stop-opacity="0.25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#fff" stop-opacity="0.2"/><stop offset="0.5" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0.35"/>
+          </linearGradient>
+        </defs>
+        <g transform="rotate(-22 48 48)"><path d="M7 48 A41 12.5 0 0 1 89 48" fill="none" stroke="url(#ring)" stroke-width="3" stroke-linecap="round" opacity="0.55"/></g>
+        <circle cx="48" cy="48" r="25" fill="url(#orb)"/>
+        <circle cx="48" cy="48" r="25" fill="url(#shine)"/>
+        <circle cx="48" cy="48" r="24.5" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="1"/>
+        <g transform="rotate(-22 48 48)"><path d="M7 48 A41 12.5 0 0 0 89 48" fill="none" stroke="url(#ring)" stroke-width="3.2" stroke-linecap="round"/></g>
+        <path d="M78 15 l1.6 4.4 4.4 1.6 -4.4 1.6 -1.6 4.4 -1.6 -4.4 -4.4 -1.6 4.4 -1.6z" fill="#fff"/>
+        <circle cx="19" cy="76" r="1.8" fill="#fff" opacity="0.8"/>
+      </svg>
+    </div>
     <!-- Søkefeltet: åpner søkesiden i appen -->
     <a class="search" href="/search">
       <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>
@@ -68,8 +92,15 @@
         add.innerHTML = '<span class="tile__icon is-add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="tile__label"></span>';
         box.appendChild(add);
       }
+      // Bakgrunnen som er valgt i Innstillinger
+      function applyBg(p) {
+        const b = window.nioBg(p && p.bg);
+        document.querySelector('.bg').style.background = b.css;
+        document.body.classList.toggle('is-dark', !!b.dark);
+      }
       function load() {
         fetch('/bookmarks.json', { cache: 'no-store' }).then((r) => r.json()).then(render).catch(() => render({}));
+        fetch('/prefs.json', { cache: 'no-store' }).then((r) => r.json()).then(applyBg).catch(() => applyBg({}));
       }
       window.__nioRefresh = load;
       load();
