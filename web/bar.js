@@ -61,7 +61,7 @@
     body.classList.toggle('is-home', !!state.isHome);
     if (state.isHome) setCompact(false);
     else if (body.classList.contains('compact')) sizeCompact();
-    if (wasHome !== state.isHome) trackRegions(600);
+    if (wasHome !== state.isHome) trackRegions(420);
     if (openPage === 'tabsPage') renderTabs();
     if (openPage === 'bookmarksPage') renderBookmarks();
   };
@@ -84,7 +84,7 @@
     if (body.classList.contains('compact') === on) return;
     if (on) sizeCompact(); else document.documentElement.style.removeProperty('--bar-w');
     body.classList.toggle('compact', on);
-    trackRegions(650);
+    trackRegions(440);
   }
   window.__scrollMode = function (compact) { setCompact(!!compact); };
 
@@ -131,14 +131,14 @@
     $('bookmarkLabel').textContent = isBookmarked(state.url) ? 'Fjern bokmerke' : 'Legg til bokmerke';
     menuPop.hidden = false; scrim.hidden = false;
     requestAnimationFrame(() => { menuPop.classList.add('is-open'); scrim.classList.add('is-open'); });
-    trackRegions(300);
+    trackRegions(220);
   }
   function closeMenu() {
     if (!menuOpen) return;
     menuOpen = false;
     menuPop.classList.remove('is-open'); scrim.classList.remove('is-open');
     setTimeout(() => { if (!menuOpen) { menuPop.hidden = true; scrim.hidden = true; reportRegions(); } }, 200);
-    trackRegions(250);
+    trackRegions(200);
   }
   function toggleMenu() { if (menuOpen) closeMenu(); else openMenu(); }
   scrim.addEventListener('pointerdown', closeMenu);
@@ -170,7 +170,7 @@
     body.classList.add('page-open');
     p.hidden = false;
     requestAnimationFrame(() => requestAnimationFrame(() => p.classList.add('is-open')));
-    trackRegions(600);
+    trackRegions(250);
   }
   function closePage() {
     if (!openPage) return;
@@ -182,7 +182,7 @@
     openPage = null;
     body.classList.remove('searching', 'tabs-open', 'page-open');
     setTimeout(() => { if (!openPage) { p.hidden = true; reportRegions(); } }, 300);
-    trackRegions(500);
+    trackRegions(250);
   }
   function togglePage(id) { if (openPage === id) closePage(); else openPageById(id); }
   function closeAll() { closeMenu(); closePage(); }
@@ -911,7 +911,7 @@
     upd.style.bottom = window.innerHeight - $('bar').getBoundingClientRect().top + 10 + 'px';
     upd.hidden = false;
     requestAnimationFrame(() => upd.classList.add('is-open'));
-    trackRegions(600);
+    trackRegions(450);
   };
   function hideUpdate() { upd.classList.remove('is-open'); setTimeout(() => { upd.hidden = true; reportRegions(); }, 300); trackRegions(350); }
   $('updateBtn').addEventListener('click', () => { hideUpdate(); Native.installUpdate(); });
@@ -924,9 +924,26 @@
     const r = el.getBoundingClientRect();
     return [r.left, r.top, r.width, r.height, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0];
   }
+  // Hvor havner elementet når animasjonen er ferdig? Måles på en usynlig kopi uten animasjon.
+  function finalRectOf(el, extraClass) {
+    const c = el.cloneNode(true);
+    c.removeAttribute('id');
+    c.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
+    c.hidden = false;
+    c.classList.add('no-anim');
+    if (extraClass) c.classList.add(extraClass);
+    c.style.visibility = 'hidden';
+    c.style.pointerEvents = 'none';
+    el.parentNode.appendChild(c);
+    const r = rectOf(c);
+    c.remove();
+    return r;
+  }
   const full = () => [0, 0, window.innerWidth, window.innerHeight, 0, 30];
-  let lastJson = '';
-  function reportRegions() {
+  let lastKey = '';
+  // anim > 0: send sluttposisjonen én gang, så animerer glasset i nettsiden seg selv dit
+  function reportRegions(anim) {
+    const R = anim ? finalRectOf : rectOf;
     let blur, hit;
     if (openPage) {
       const page = $(openPage);
@@ -934,29 +951,41 @@
       blur = [page.classList.contains('page--light') ? [0, 0, window.innerWidth, window.innerHeight, 0, 24, 1] : full()];
       hit = [full()];
     } else {
-      const bar = rectOf($('bar'));
+      const bar = R($('bar'));
       // Hjemmesiden: hvit bar med bare blur (r[6] = ingen forvrengning)
       const soft = (r) => (state.isHome ? r.concat([14, 1]) : r);
       blur = [soft(bar)]; hit = [bar];
-      if (menuOpen) { blur.push(soft(rectOf(menuPop))); hit = [full()]; }
-      if (!upd.hidden) { blur.push(rectOf(upd)); hit.push(rectOf(upd)); }
+      if (menuOpen) { blur.push(soft(anim ? finalRectOf(menuPop, 'is-open') : rectOf(menuPop))); hit = [full()]; }
+      if (!upd.hidden) { const u = anim ? finalRectOf(upd, 'is-open') : rectOf(upd); blur.push(u); hit.push(u); }
     }
-    const json = JSON.stringify({ hit, blur, vw: window.innerWidth, sheet: !!(openPage || menuOpen) });
-    if (json !== lastJson) { lastJson = json; Native.setRegions(json); }
+    const key = JSON.stringify({ hit, blur, vw: window.innerWidth, sheet: !!(openPage || menuOpen) });
+    if (key === lastKey) return;
+    lastKey = key;
+    Native.setRegions(key.slice(0, -1) + ',"anim":' + (anim || 0) + '}');
   }
-  let trackUntil = 0, tracking = false;
+  let settleTimer = 0, animUntil = 0;
   function trackRegions(ms) {
-    trackUntil = Math.max(trackUntil, performance.now() + ms);
-    if (tracking) return;
-    tracking = true;
-    (function loop() {
-      reportRegions();
-      if (performance.now() < trackUntil) requestAnimationFrame(loop);
-      else tracking = false;
-    })();
+    animUntil = performance.now() + ms;
+    reportRegions(ms);
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => reportRegions(0), ms + 40);   // rett opp til slutt, uten animasjon
   }
-  window.addEventListener('resize', () => trackRegions(400));
-  new ResizeObserver(() => trackRegions(100)).observe($('bar'));
+  window.addEventListener('resize', () => trackRegions(250));
+  new ResizeObserver(() => { if (performance.now() > animUntil) trackRegions(450); }).observe($('bar'));
+
+  // Tegn menyen én gang usynlig ved oppstart, så første trykk på ⋮ ikke hakker
+  setTimeout(() => {
+    if (menuOpen) return;
+    menuPop.style.visibility = 'hidden';
+    menuPop.hidden = false;
+    menuPop.classList.add('is-open', 'no-anim');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (menuOpen) { menuPop.style.visibility = ''; menuPop.classList.remove('no-anim'); return; }
+      menuPop.classList.remove('is-open', 'no-anim');
+      menuPop.hidden = true;
+      menuPop.style.visibility = '';
+    }));
+  }, 1200);
 
   reportRegions();
   Native.ready();

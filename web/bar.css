@@ -622,3 +622,6 @@ body.bm-selecting #bmFoot { opacity: 0; transform: translateY(30px); pointer-eve
 #bmActions > .lg__content { justify-content: space-around; padding: 8px 6px; }
 #bmActions .sel-act { min-width: 0; flex: 1; }
 body.sub-open #bmActions, body.sub-open #bmFoot { opacity: 0; pointer-events: none; }
+
+/* Brukes når sluttposisjonen måles (bar.js) */
+.no-anim, .no-anim * { transition: none !important; animation: none !important; }

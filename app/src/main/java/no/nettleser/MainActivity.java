@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private FrameLayout root, tabContainer;
     private String glassJs = "";                 // web/inject/glass.js
     private JSONArray glassRects = new JSONArray(); // glassflatene fra baren (CSS-px)
+    private int glassAnim = 0;                      // ms: glasset animerer seg selv til nye mål (én gang)
     private int uiWidthCss = 0;
     private SharedPreferences settings;
     private UpdateManager updater;
@@ -303,6 +304,7 @@ public class MainActivity extends Activity {
             JSONObject o = new JSONObject(json);
             ui.setHitRects(toPx(o.getJSONArray("hit")));
             glassRects = o.getJSONArray("blur");
+            glassAnim = o.optInt("anim", 0);
             uiWidthCss = o.optInt("vw", uiWidthCss);
             pushGlass(web());
             sheetOpen = o.optBoolean("sheet", false);
@@ -339,6 +341,8 @@ public class MainActivity extends Activity {
             cfg.put("blur", GLASS_BLUR);
             cfg.put("distortion", GLASS_DISTORTION);
             cfg.put("saturate", GLASS_SATURATE);
+            cfg.put("anim", glassAnim);
+            glassAnim = 0;
             String c = cfg.toString();
             w.evaluateJavascript("window.__nioGlassSet ? __nioGlassSet(" + c + ") : 0", v -> {
                 if (!"1".equals(v)) w.evaluateJavascript(glassJs + "(" + c + ");", null);

@@ -55,10 +55,14 @@
     window.addEventListener('resize', relayout);
   }
 
+  var EASE = 'cubic-bezier(0.25, 1, 0.4, 1)';   // samme kurve som baren (--ease-soft)
   window.__nioGlassCfg = cfg;
-  window.__nioGlassLayout = function () {
+  // anim > 0: gli selv til de nye målene på anim ms (i stedet for at baren sender mål hvert bilde).
+  // Forvrengningen er av mens glasset endrer størrelse – den er dyr å regne ut på nytt for hver størrelse.
+  window.__nioGlassLayout = function (anim) {
     var c = window.__nioGlassCfg;
     if (!c) return;
+    anim = anim | 0;
     var vv = window.visualViewport;
     var vvW = vv ? vv.width : window.innerWidth;
     var k = c.vw > 0 ? vvW / c.vw : 1;           // CSS-piksler i siden per piksel i baren
@@ -73,13 +77,14 @@
     for (var i = 0; i < c.rects.length; i++) {
       var r = c.rects[i];
       var el = kids[i];
-      if (!el) {
-        // Faste egenskaper settes én gang; bare posisjon og størrelse endres underveis
+      var isNew = !el;
+      if (isNew) {
+        // Faste egenskaper settes én gang; bare posisjon og størrelse endres senere
         el = doc.createElement('div');
         css(el, {
           position: 'fixed', display: 'block', left: '0', top: '0', margin: '0', padding: '0', border: '0',
           overflow: 'hidden', isolation: 'isolate', background: 'transparent', 'box-shadow': 'none',
-          opacity: '1', 'pointer-events': 'none', 'will-change': 'transform',
+          opacity: anim ? '0' : '1', 'pointer-events': 'none', 'will-change': 'transform', transition: 'none',
         });
         root.appendChild(el);
       }
@@ -88,14 +93,43 @@
       var flt = c.distortion > 0 && !r[6] ? 'url(#' + FILTER + ')' : 'none';   // r[6]: bare blur, ingen forvrengning
       var w = (r[2] * k) + 'px', h = (r[3] * k) + 'px', rad = (r[4] * k) + 'px';
       var tr = 'translate3d(' + (ox + r[0] * k) + 'px,' + (oy + (r[1] - c.offsetY) * k) + 'px,0)';
-      // Bare skriv det som faktisk er endret (sparer mye arbeid under animasjoner)
       var last = el.__nio || (el.__nio = {});
+      var moves = !isNew && (last.w !== w || last.h !== h || last.tr !== tr || last.rad !== rad);
+
+      if (anim && moves) {
+        el.style.setProperty('transition', 'width ' + anim + 'ms ' + EASE + ', height ' + anim + 'ms ' + EASE +
+          ', transform ' + anim + 'ms ' + EASE + ', border-radius ' + anim + 'ms ' + EASE, 'important');
+        last.anim = true;
+      } else if (!anim && last.anim && moves) {   // ny plassering uten animasjon: hopp dit
+        el.style.setProperty('transition', 'none', 'important');
+        last.anim = false;
+      }
+      // Bare skriv det som faktisk er endret
       if (last.w !== w) { el.style.setProperty('width', w, 'important'); last.w = w; }
       if (last.h !== h) { el.style.setProperty('height', h, 'important'); last.h = h; }
       if (last.rad !== rad) { el.style.setProperty('border-radius', rad, 'important'); last.rad = rad; }
       if (last.tr !== tr) { el.style.setProperty('transform', tr, 'important'); last.tr = tr; }
       if (last.bf !== bf) { el.style.setProperty('-webkit-backdrop-filter', bf, 'important'); el.style.setProperty('backdrop-filter', bf, 'important'); last.bf = bf; }
-      if (last.flt !== flt) { el.style.setProperty('filter', flt, 'important'); last.flt = flt; }
+
+      // Forvrengning: av under bevegelse, på igjen når glasset står stille.
+      // Ingen endring i mål: la en pågående animasjon gjøre seg ferdig.
+      if (!anim && !moves && !isNew && el.__nioT) continue;
+      clearTimeout(el.__nioT); el.__nioT = 0;
+      var want = (anim && (moves || isNew)) ? 'none' : flt;
+      if (last.flt !== want) { el.style.setProperty('filter', want, 'important'); last.flt = want; }
+      if (want !== flt) {
+        el.__nioT = setTimeout((function (e, f2) { return function () {
+          e.__nioT = 0;
+          e.style.setProperty('transition', 'none', 'important'); e.__nio.anim = false;
+          e.style.setProperty('filter', f2, 'important'); e.__nio.flt = f2;
+        }; })(el, flt), anim + 30);
+      }
+      if (isNew && anim) {
+        void el.offsetWidth;                      // start fra usynlig og ton inn
+        el.style.setProperty('transition', 'opacity ' + anim + 'ms ease', 'important');
+        el.style.setProperty('opacity', '1', 'important');
+        last.anim = true;
+      }
     }
     for (var j = c.rects.length; j < kids.length; j++) kids[j].remove();
   };
@@ -104,10 +138,10 @@
   window.__nioGlassSet = function (c2) {
     if (!doc.getElementById(ID)) return 0;
     window.__nioGlassCfg = c2;
-    window.__nioGlassLayout();
+    window.__nioGlassLayout(c2.anim);
     return 1;
   };
-  window.__nioGlassLayout();
+  window.__nioGlassLayout(cfg.anim);
 
   // ---------- Hvor lyst er det under baren? ----------
   // Ser på bakgrunnsfargen til elementene der baren ligger. Svarer med et tall
