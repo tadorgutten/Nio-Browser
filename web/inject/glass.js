@@ -83,6 +83,30 @@
     set(el, 'transform', 'translate3d(' + B.x + 'px,' + B.y + 'px,0)');
     el.__nio.B = B;
   }
+  // Samme kurve som baren: cubic-bezier(0.25, 1, 0.4, 1)
+  function ease(t) {
+    var lo = 0, hi = 1, x1 = 0.25, y1 = 1, x2 = 0.4, y2 = 1, u = t;
+    for (var i = 0; i < 20; i++) {
+      u = (lo + hi) / 2;
+      var x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u;
+      if (x < t) lo = u; else hi = u;
+    }
+    return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+  }
+  // Klippet animeres her, bilde for bilde. (En CSS-animasjon av clip-path sendes til skjermkortet,
+  // og der ignoreres klippet på glass med blur – da vises hele flaten som en firkant underveis.)
+  function tweenClip(el, B, a, b, ms) {
+    var t0 = performance.now(), id = {};
+    el.__nioA = id;
+    function step(now) {
+      if (el.__nioA !== id) return;
+      var t = Math.min(1, (now - t0) / ms), k = ease(t);
+      var s = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, w: a.w + (b.w - a.w) * k, h: a.h + (b.h - a.h) * k, r: a.r + (b.r - a.r) * k };
+      el.style.setProperty('clip-path', inset(B, s), 'important');
+      if (t < 1) requestAnimationFrame(step); else { el.__nioA = null; el.__nio['clip-path'] = inset(B, b); }
+    }
+    requestAnimationFrame(step);
+  }
   function inset(B, s) {
     return 'inset(' + (s.y - B.y) + 'px ' + (B.x + B.w - s.x - s.w) + 'px ' + (B.y + B.h - s.y - s.h) + 'px ' + (s.x - B.x) + 'px round ' + s.r + 'px)';
   }
@@ -114,7 +138,7 @@
       var last = el.__nio, old = last.S;
       if (same(old, s)) continue;
       last.S = s;
-      if (el.__nioA) { el.__nioA.cancel(); el.__nioA = null; }
+      el.__nioA = null;
 
       if (isNew || !anim || !old) {
         // Ingen animasjon: flaten er nøyaktig formen
@@ -129,9 +153,9 @@
         U.w = Math.max(old.x + old.w, s.x + s.w) - U.x; U.h = Math.max(old.y + old.h, s.y + s.h) - U.y;
         place(el, U);
       }
-      var from = inset(last.B, old), to = inset(last.B, s);
-      set(el, 'clip-path', to);
-      try { el.__nioA = el.animate([{ clipPath: from }, { clipPath: to }], { duration: anim, easing: EASE }); } catch (e) {}
+      el.style.setProperty('clip-path', inset(last.B, old), 'important');
+      el.__nio['clip-path'] = '';
+      tweenClip(el, last.B, old, s, anim);
     }
     for (var j = c.rects.length; j < kids.length; j++) {
       var gone = kids[j];
