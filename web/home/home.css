@@ -83,3 +83,13 @@ body { min-height: 100vh; color: var(--text); overflow-x: hidden; background-col
 }
 .search svg { width: 21px; height: 21px; position: absolute; left: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .search span { color: var(--text); opacity: 0.85; }
+
+/* ---------- Bakgrunnsbilde (solnedgang) – ingenting over ---------- */
+body { background-color: #3a2238; }
+.bg { background: #3a2238 url("bg.jpg") center / cover no-repeat !important; }
+.blob, .grain { display: none; }
+:root { --text: #2a1622; --text-soft: rgba(42, 22, 34, 0.7); --glass: rgba(255, 255, 255, 0.28); }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #2a1622; --text-soft: rgba(42, 22, 34, 0.7); --glass: rgba(255, 255, 255, 0.28); }
+  body { background-color: #3a2238; }
+}

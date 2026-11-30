@@ -523,7 +523,9 @@ public class MainActivity extends Activity {
                 String mime = path.endsWith(".css") ? "text/css"
                         : path.endsWith(".js") ? "application/javascript"
                         : path.endsWith(".svg") ? "image/svg+xml"
-                        : path.endsWith(".png") ? "image/png" : "text/html";
+                        : path.endsWith(".png") ? "image/png"
+                        : path.endsWith(".jpg") || path.endsWith(".jpeg") ? "image/jpeg"
+                        : path.endsWith(".webp") ? "image/webp" : "text/html";
                 try {
                     return new WebResourceResponse(mime, "utf-8", getAssets().open("home" + path));
                 } catch (IOException e) {
