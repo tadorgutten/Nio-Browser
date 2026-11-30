@@ -61,7 +61,8 @@ public class MainActivity extends Activity {
     private FrameLayout root, tabContainer;
     private String glassJs = "";                 // web/inject/glass.js
     private JSONArray glassRects = new JSONArray(); // glassflatene fra baren (CSS-px)
-    private int glassAnim = 0;                      // ms: glasset animerer seg selv til nye mål (én gang)
+    private int glassAnim = 0;
+    private String pendingUpdateName = null;                      // ms: glasset animerer seg selv til nye mål (én gang)
     private int uiWidthCss = 0;
     private SharedPreferences settings;
     private UpdateManager updater;
@@ -152,17 +153,13 @@ public class MainActivity extends Activity {
         // Lenke åpnet fra en annen app
         handleIntent(getIntent());
 
-        // Automatisk oppdatering fra GitHub: lastes ned i bakgrunnen og installeres.
-        // Rett etter oppstart installeres den med en gang, ellers når du går ut av appen.
+        // Oppdatering fra GitHub: lastes ned i bakgrunnen, og du får et varsel med "Oppdater".
+        // Den installeres bare når du selv trykker (ellers spør Android/Play Protect av seg selv).
         startedAt = System.currentTimeMillis();
         updater = new UpdateManager(this, new UpdateManager.Listener() {
-            @Override public void onReady(int version) {
-                if (resumed && System.currentTimeMillis() - startedAt < 20000) {
-                    toastUi("Oppdaterer Nio Browser …");
-                    root.postDelayed(() -> updater.install(false), 900);
-                }
-            }
+            @Override public void onReady(int version) { onNeedsConfirm(updater.releaseName()); }
             @Override public void onNeedsConfirm(String name) {
+                pendingUpdateName = name;
                 if (uiReady) ui.evaluateJavascript("window.__updateAvailable && __updateAvailable(" + JSONObject.quote(name) + ")", null);
             }
             @Override public void onStatus(String text) { toastUi(text); }
@@ -258,7 +255,8 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
-        @JavascriptInterface public void ready() { runOnUiThread(() -> { uiReady = true; lastMediaSig = ""; applyInsets(); pushState(); }); }
+        @JavascriptInterface public void ready() { runOnUiThread(() -> { uiReady = true; lastMediaSig = ""; applyInsets(); pushState();
+            if (pendingUpdateName != null) ui.evaluateJavascript("window.__updateAvailable && __updateAvailable(" + JSONObject.quote(pendingUpdateName) + ")", null); }); }
         @JavascriptInterface public void navigate(String text) { runOnUiThread(() -> load(toUrl(text))); }
         @JavascriptInterface public void openUrl(String url) { runOnUiThread(() -> load(url)); }
         @JavascriptInterface public void back() { runOnUiThread(() -> { WebView w = web(); if (w != null && w.canGoBack()) w.goBack(); }); }
@@ -848,7 +846,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
-        if (updater != null && updater.isReady()) updater.install(false);
     }
 
     @Override
@@ -865,7 +862,6 @@ public class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         if (updater != null) {
-            updater.showPendingConfirm();
             if (System.currentTimeMillis() - lastUpdateCheck > 10 * 60 * 1000) {
                 lastUpdateCheck = System.currentTimeMillis();
                 root.postDelayed(() -> updater.checkAndDownload(), 1500);

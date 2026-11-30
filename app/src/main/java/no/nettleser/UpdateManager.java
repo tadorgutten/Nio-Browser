@@ -49,6 +49,7 @@ public class UpdateManager {
     private String releaseName = "";
     private int readyVersion = 0;
     private boolean busy = false;
+    private boolean installing = false;
     private Intent pendingConfirm = null;
 
     public UpdateManager(Activity activity, Listener listener) {
@@ -56,6 +57,8 @@ public class UpdateManager {
         this.listener = listener;
         registerResultReceiver();
     }
+
+    public String releaseName() { return releaseName; }
 
     public boolean isReady() { return apkFile != null && readyVersion > BuildConfig.VERSION_CODE; }
 
@@ -123,6 +126,8 @@ public class UpdateManager {
             }
             return;
         }
+        if (installing) return;
+        installing = true;
         File file = apkFile;
         new Thread(() -> {
             try {
@@ -135,20 +140,23 @@ public class UpdateManager {
                     params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
                 }
                 int id = pi.createSession(params);
-                try (PackageInstaller.Session session = pi.openSession(id);
-                     InputStream in = new FileInputStream(file);
-                     OutputStream out = session.openWrite("NioBrowser.apk", 0, file.length())) {
-                    byte[] buf = new byte[64 * 1024];
-                    int n;
-                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                    session.fsync(out);
-                    out.close();
+                try (PackageInstaller.Session session = pi.openSession(id)) {
+                    // Skriv og lukk filen ferdig før commit (å lukke den to ganger ga "EBADF")
+                    try (InputStream in = new FileInputStream(file);
+                         OutputStream out = session.openWrite("NioBrowser.apk", 0, file.length())) {
+                        byte[] buf = new byte[64 * 1024];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                        session.fsync(out);
+                    }
                     Intent done = new Intent(ACTION_DONE).setPackage(activity.getPackageName());
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                     session.commit(PendingIntent.getBroadcast(activity, id, done, flags).getIntentSender());
                 }
             } catch (Exception e) {
-                activity.runOnUiThread(() -> listener.onStatus("Oppdateringen feilet: " + e.getMessage()));
+                if (inForeground) activity.runOnUiThread(() -> listener.onStatus("Oppdateringen feilet: " + e.getMessage()));
+            } finally {
+                installing = false;
             }
         }).start();
     }
@@ -171,7 +179,7 @@ public class UpdateManager {
                 if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                     @SuppressWarnings("deprecation") Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
                     pendingConfirm = confirm;
-                    listener.onNeedsConfirm(releaseName);
+                    showPendingConfirm();   // du trykket selv Oppdater, så vis Androids bekreftelse med en gang
                 } else if (status != PackageInstaller.STATUS_SUCCESS) {
                     String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                     listener.onStatus("Oppdateringen feilet" + (msg != null ? ": " + msg : ""));
