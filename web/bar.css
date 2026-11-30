@@ -65,19 +65,20 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .lg__content { position: relative; z-index: 2; }
 
 /* Seksjoner som kan foldes inn og ut (glatt høydeanimasjon) */
-.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.42s var(--ease-soft), opacity 0.3s ease; }
+/* Ingen layout-animasjon her: baren bytter form med én gang og glir over med flytting og toning (bar.js morphBar) */
+.fold { display: grid; grid-template-rows: 1fr; }
 .fold__inner { min-height: 0; overflow: hidden; }
 
 /* ---------- Bunnbaren ---------- */
 .bar {
   position: fixed;
-  left: 50%;
+  left: calc((100vw - var(--bar-w, calc(100vw - 20px))) / 2);
   bottom: calc(var(--inset-bottom) + 2px);
   width: var(--bar-w, calc(100vw - 20px));
-  transform: translateX(-50%);
+  transform-origin: 0 0;
   z-index: 10;
-  transition: width 0.45s var(--ease-soft), border-radius 0.45s var(--ease-soft),
-    opacity 0.25s ease, transform 0.35s var(--ease-soft);
+  transition: opacity 0.25s ease, transform 0.35s var(--ease-soft);
+  will-change: transform, opacity;
 }
 .bar > .lg__content { padding: 4px 8px 4px; display: flex; flex-direction: column; }
 
@@ -102,14 +103,12 @@ body.menu-open .fold--menu { grid-template-rows: 1fr; opacity: 1; }
   padding: 0 14px;
   border-radius: 999px;
   cursor: text;
-  transition: height 0.42s var(--ease-soft), gap 0.42s var(--ease-soft);
 }
-.field__icon { width: 22px; height: 22px; flex: none; filter: var(--icon-shadow); transition: width 0.42s var(--ease-soft), opacity 0.25s ease; }
+.field__icon { width: 22px; height: 22px; flex: none; filter: var(--icon-shadow); }
 .field__text {
   flex: 1; min-width: 0;
   font-size: 17px; font-weight: 500;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  transition: font-size 0.42s var(--ease-soft);
 }
 .field__text.is-placeholder { color: var(--fg-soft); }
 .field__progress {
@@ -155,18 +154,23 @@ body.menu-open .fold--menu { grid-template-rows: 1fr; opacity: 1; }
 .btn.is-pressed svg { transform: scale(1.1); transition: transform 0.25s var(--ease); }
 
 /* Hjemmesiden: bare knappene i baren (søkefeltet står midt på siden) */
-body.is-home .fold--field { grid-template-rows: 0fr; opacity: 0; }
+.bar.is-homebar .fold--field { grid-template-rows: 0fr; opacity: 0; }
 
 /* Liten bar når du blar nedover: bare adressen, midt på */
-body.compact .fold--buttons { grid-template-rows: 0fr; opacity: 0; }
-body.compact .bar { --lg-radius: 24px; }
-body.compact .field { height: 34px; gap: 0; justify-content: center; }
-body.compact .field__icon { width: 0; opacity: 0; }
-body.compact .field__text { text-align: center; font-size: 14px; }
-body.compact .field__progress { left: 14px; right: 14px; bottom: 1px; }
+.bar.is-compact .fold--buttons { grid-template-rows: 0fr; opacity: 0; }
+.bar.is-compact { --lg-radius: 24px; }
+.bar.is-compact .field { height: 34px; gap: 0; justify-content: center; }
+.bar.is-compact .field__icon { width: 0; opacity: 0; }
+.bar.is-compact .field__text { text-align: center; font-size: 14px; }
+.bar.is-compact .field__progress { left: 14px; right: 14px; bottom: 1px; }
 
 /* Baren skjules mens søkesiden er åpen */
-body.page-open .bar, body.searching .bar, body.tabs-open .bar { opacity: 0; transform: translate(-50%, 30px); pointer-events: none; }
+body.page-open .bar, body.searching .bar, body.tabs-open .bar { opacity: 0; transform: translateY(30px); pointer-events: none; }
+.bar-ghost, .bar-morph { pointer-events: none !important; transition: none !important; }
+.bar-morph { z-index: 9; }
+/* Mens baren bytter form tegnes bakgrunnen av .bar-morph (én flate som klippes) */
+.bar.morphing { box-shadow: none !important; }
+.bar.morphing > .lg__tint, .bar.morphing > .lg__shine { opacity: 0 !important; transition: none !important; }
 
 /* ---------- Helsides glass (faner, bokmerker, innstillinger, søk) ---------- */
 .page {
@@ -481,10 +485,9 @@ body.confirming .tabs-foot { opacity: 0; transform: translateY(30px); pointer-ev
 /* =========================================================
    Hjemmesiden: helt hvit bar med svarte ikoner (ingen glass)
    ========================================================= */
-.bar { transition: width 0.45s var(--ease-soft), border-radius 0.45s var(--ease-soft), bottom 0.45s var(--ease-soft),
-  opacity 0.25s ease, transform 0.35s var(--ease-soft); }
+
 /* Flytende som ellers, men hvit og litt gjennomsiktig med blur (ingen forvrengning) */
-body.is-home .bar {
+.bar.is-homebar {
   --tint: #fff; --tint-k: 0.62; --shine-a: rgba(255, 255, 255, 0.5); --shine-b: rgba(255, 255, 255, 0.3);
   --fg: #1c1c1e; --fg-soft: rgba(28, 28, 30, 0.5); --icon-shadow: none; --press: rgba(0, 0, 0, 0.06);
   box-shadow: 0 4px 18px rgba(90, 60, 120, 0.12);
@@ -622,3 +625,6 @@ body.bm-selecting #bmFoot { opacity: 0; transform: translateY(30px); pointer-eve
 #bmActions > .lg__content { justify-content: space-around; padding: 8px 6px; }
 #bmActions .sel-act { min-width: 0; flex: 1; }
 body.sub-open #bmActions, body.sub-open #bmFoot { opacity: 0; pointer-events: none; }
+
+/* Brukes når sluttposisjonen måles (bar.js) */
+.no-anim, .no-anim * { transition: none !important; animation: none !important; }
