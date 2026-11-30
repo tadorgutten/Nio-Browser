@@ -13,21 +13,21 @@
     av inject/glass.js; denne siden tegner tint, glans, tekst og knapper oppå.
   -->
 
-  <!-- Usynlig flate bak åpen meny (trykk for å lukke) -->
+  <!-- Usynlig flate bak åpne menyer (trykk for å lukke) -->
   <div class="scrim" id="scrim" hidden></div>
 
   <!-- ===== Side: søk ===== -->
   <section class="page page--search" id="searchPage" data-page hidden>
-    <div class="search-top">
-      <div class="lg searchfield">
-        <svg class="searchfield__icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>
-        <input id="searchInput" type="url" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off"
-               spellcheck="false" enterkeyhint="go" placeholder="Søk eller skriv adresse">
-        <button class="searchfield__clear" id="searchClear" aria-label="Tøm" hidden>
-          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
-        </button>
-      </div>
-      <button class="cancel" id="searchCancel">Avbryt</button>
+    <div class="lg searchfield">
+      <svg class="searchfield__icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>
+      <input id="searchInput" type="url" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off"
+             spellcheck="false" enterkeyhint="go" placeholder="Søk eller skriv adresse">
+      <button class="sf-btn" id="searchCopy" aria-label="Kopier adressen" hidden>
+        <svg viewBox="0 0 24 24"><rect x="8" y="8" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8V6.5A2 2 0 0 0 13.5 4.5h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2H8"/></svg>
+      </button>
+      <button class="sf-btn" id="searchClear" aria-label="Tøm" hidden>
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
     </div>
     <div class="list">
       <div class="lg card scard" id="recentCard">
@@ -42,12 +42,80 @@
   </section>
 
   <!-- ===== Side: faner ===== -->
-  <section class="page" id="tabsPage" data-page hidden>
-    <header class="page__head"><h1>Faner</h1></header>
-    <button class="lg round page__btn" id="newTabBtn" aria-label="Ny fane">
-      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
-    <div class="grid" id="tabGrid"></div>
+  <section class="page page--tabs" id="tabsPage" data-page hidden>
+    <!-- Vanlig toppfelt -->
+    <header class="tabs-head" id="tabsHead">
+      <button class="icon-plain" id="tabsBack" aria-label="Tilbake">
+        <svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
+      </button>
+      <h1>Faner</h1>
+    </header>
+    <!-- Toppfelt når du velger faner -->
+    <header class="tabs-head tabs-head--select" id="selectHead" hidden>
+      <button class="selall" id="selectAll">
+        <span class="check"></span>
+        <small>Alle</small>
+      </button>
+      <h1 id="selectCount">0 ble valgt</h1>
+      <button class="text-btn" id="selectCancel">Avbryt</button>
+    </header>
+
+    <div class="lg tab-search" id="tabSearch" hidden>
+      <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>
+      <input id="tabFilter" type="text" placeholder="Søk i faner" autocomplete="off">
+    </div>
+
+    <div class="list tablist" id="tabList"></div>
+
+    <!-- Bunn: faner, søk, meny + egen knapp for ny fane -->
+    <div class="tabs-foot" id="tabsFoot">
+      <nav class="lg tabs-pill">
+        <button class="btn" id="tabsHome" aria-label="Faner">
+          <svg viewBox="0 0 24 24" class="tabs-icon">
+            <path d="M8.5 4.5h9a2 2 0 0 1 2 2v9"/>
+            <rect x="4.5" y="8.5" width="11.5" height="11.5" rx="2.6"/>
+            <text class="tabNum" x="10.25" y="16.85" text-anchor="middle">1</text>
+          </svg>
+        </button>
+        <button class="btn" id="tabsSearchBtn" aria-label="Søk i faner">
+          <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>
+        </button>
+        <button class="btn" id="tabsMoreBtn" aria-label="Mer">
+          <svg viewBox="0 0 24 24" class="dots"><circle cx="12" cy="5.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.5" r="1.6"/></svg>
+        </button>
+      </nav>
+      <button class="lg round round--big btn" id="newTabBtn" aria-label="Ny fane">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+
+    <!-- Bunn når faner er valgt -->
+    <nav class="lg select-bar" id="selectBar" hidden>
+      <button class="sel-act" id="lockBtn">
+        <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+        <span id="lockLabel">Lås</span>
+      </button>
+      <button class="sel-act" id="closeSelBtn">
+        <svg viewBox="0 0 24 24"><rect x="4.5" y="7.5" width="12" height="12" rx="2.5"/><path d="M8.5 4.5h9a2 2 0 0 1 2 2v9M8 11l5 5M13 11l-5 5"/></svg>
+        <span>Lukk alle</span>
+      </button>
+    </nav>
+
+    <!-- Meny for fanesiden -->
+    <div class="lg pop pop--tabs" id="tabsMenu" hidden>
+      <button class="pop__item" id="closeAllBtn">Lukk alle faner</button>
+      <button class="pop__item" id="selectTabsBtn">Velg faner</button>
+    </div>
+
+    <!-- Bekreft "Lukk alle faner" -->
+    <div class="lg confirm" id="confirmBox" hidden>
+      <p>Vil du lukke alle faner?</p>
+      <div class="confirm__btns">
+        <button id="confirmNo">Avbryt</button>
+        <span></span>
+        <button id="confirmYes" class="danger">Lukk</button>
+      </div>
+    </div>
   </section>
 
   <!-- ===== Side: bokmerker ===== -->
@@ -71,25 +139,21 @@
         <div class="set__line"><span>Søkemotor</span><span>Google</span></div>
         <div class="set__line"><span>Tema</span><span>Følger telefonen</span></div>
         <div class="set__line"><span>Versjon</span><span id="versionText">Nio Browser</span></div>
-        <button class="set__btn" id="checkUpdateBtn">Se etter oppdatering</button>
+        <div class="set__line"><span>Oppdateringer</span><span>Automatisk</span></div>
       </div>
     </div>
   </section>
 
+  <!-- ===== Meny (tre prikker): liten meny til høyre over baren ===== -->
+  <div class="lg pop pop--bar" id="menuPop" hidden>
+    <button class="pop__item" data-act="newTab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ny fane</button>
+    <button class="pop__item" data-act="reload"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Last inn på nytt</button>
+    <button class="pop__item" data-act="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>Innstillinger</button>
+    <button class="pop__item" data-act="share"><svg viewBox="0 0 24 24"><path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"/></svg>Del siden</button>
+  </div>
+
   <!-- ===== Bunnbaren ===== -->
   <nav class="lg bar" id="bar">
-    <!-- Menyen (tre prikker) vokser fram inni baren -->
-    <div class="fold fold--menu" id="menuFold">
-      <div class="fold__inner">
-        <div class="menu">
-          <button class="menu__item" data-act="newTab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ny fane</button>
-          <button class="menu__item" data-act="reload"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Last inn på nytt</button>
-          <button class="menu__item" data-act="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>Innstillinger</button>
-          <button class="menu__item" data-act="share"><svg viewBox="0 0 24 24"><path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"/></svg>Del siden</button>
-        </div>
-      </div>
-    </div>
-
     <!-- Adressefeltet (skjules på hjemmesiden, der søkefeltet står midt på siden) -->
     <div class="fold fold--field">
       <div class="fold__inner">
@@ -121,7 +185,7 @@
             <svg viewBox="0 0 24 24" class="tabs-icon">
               <path d="M8.5 4.5h9a2 2 0 0 1 2 2v9"/>
               <rect x="4.5" y="8.5" width="11.5" height="11.5" rx="2.6"/>
-              <text id="tabNum" x="10.25" y="16.85" text-anchor="middle">1</text>
+              <text class="tabNum" x="10.25" y="16.85" text-anchor="middle">1</text>
             </svg>
           </button>
           <button class="btn" id="moreBtn" aria-label="Meny">
@@ -132,7 +196,7 @@
     </div>
   </nav>
 
-  <!-- Ny versjon tilgjengelig -->
+  <!-- Oppdatering som trenger bekreftelse (bare første gang) -->
   <div class="lg update" id="updateBox" hidden>
     <div class="update__text"><b>Ny versjon av Nio Browser</b><span id="updateName"></span></div>
     <button class="update__btn" id="updateBtn">Oppdater</button>

@@ -64,6 +64,17 @@ public class MainActivity extends Activity {
     private int uiWidthCss = 0;
     private SharedPreferences settings;
     private UpdateManager updater;
+    private boolean resumed = false;
+    private long startedAt = 0, lastUpdateCheck = 0;
+
+    /** Ekstra info per fane: låst, forhåndsbilde og ikon. */
+    private static class TabInfo { boolean locked; String thumb = ""; String icon = ""; }
+    private final java.util.Map<WebView, TabInfo> info = new java.util.HashMap<>();
+    private TabInfo info(WebView w) { TabInfo t = info.get(w); if (t == null) { t = new TabInfo(); info.put(w, t); } return t; }
+
+    private void toastUi(String text) {
+        if (uiReady) ui.evaluateJavascript("window.__toast && __toast(" + JSONObject.quote(text) + ")", null);
+    }
     private OverlayWebView ui;
 
     private final List<WebView> tabs = new ArrayList<>();
@@ -142,16 +153,22 @@ public class MainActivity extends Activity {
         // Lenke åpnet fra en annen app
         handleIntent(getIntent());
 
-        // Se etter ny versjon på GitHub litt etter oppstart
+        // Automatisk oppdatering fra GitHub: lastes ned i bakgrunnen og installeres.
+        // Rett etter oppstart installeres den med en gang, ellers når du går ut av appen.
+        startedAt = System.currentTimeMillis();
         updater = new UpdateManager(this, new UpdateManager.Listener() {
-            @Override public void onUpdateAvailable(int version, String name) {
+            @Override public void onReady(int version) {
+                if (resumed && System.currentTimeMillis() - startedAt < 20000) {
+                    toastUi("Oppdaterer Nio Browser …");
+                    root.postDelayed(() -> updater.install(false), 900);
+                }
+            }
+            @Override public void onNeedsConfirm(String name) {
                 if (uiReady) ui.evaluateJavascript("window.__updateAvailable && __updateAvailable(" + JSONObject.quote(name) + ")", null);
             }
-            @Override public void onStatus(String text) {
-                if (uiReady) ui.evaluateJavascript("window.__toast && __toast(" + JSONObject.quote(text) + ")", null);
-            }
+            @Override public void onStatus(String text) { toastUi(text); }
         });
-        root.postDelayed(() -> updater.check(true), 4000);
+        root.postDelayed(() -> updater.checkAndDownload(), 1500);
     }
 
     @Override
@@ -248,8 +265,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void closeTab(int i) { runOnUiThread(() -> MainActivity.this.closeTab(i)); }
         @JavascriptInterface public void share() { runOnUiThread(MainActivity.this::share); }
         @JavascriptInterface public void setRegions(String json) { runOnUiThread(() -> applyRegions(json)); }
-        @JavascriptInterface public void checkUpdate() { runOnUiThread(() -> updater.check(false)); }
-        @JavascriptInterface public void installUpdate() { runOnUiThread(() -> updater.install()); }
+        @JavascriptInterface public void installUpdate() { runOnUiThread(() -> { if (!updater.showPendingConfirm()) updater.install(true); }); }
+        @JavascriptInterface public void copy(String text) {
+            runOnUiThread(() -> {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Adresse", text));
+            });
+        }
+        @JavascriptInterface public void captureThumb() { runOnUiThread(() -> { MainActivity.this.captureThumb(web()); pushState(); }); }
+        @JavascriptInterface public void setLocked(String indexes, boolean locked) {
+            runOnUiThread(() -> { for (int i : parseIdx(indexes)) if (i < tabs.size()) info(tabs.get(i)).locked = locked; saveTabs(); pushState(); });
+        }
+        @JavascriptInterface public void closeTabs(String indexes) { runOnUiThread(() -> closeTabsAt(parseIdx(indexes), false)); }
+        @JavascriptInterface public void closeAllTabs() {
+            runOnUiThread(() -> { int[] all = new int[tabs.size()]; for (int i = 0; i < all.length; i++) all[i] = i; closeTabsAt(all, false); });
+        }
         @JavascriptInterface public void suggest(String q) { fetchSuggestions(q); }
         @JavascriptInterface public void showKeyboard() {
             runOnUiThread(() -> {
@@ -406,6 +436,10 @@ public class MainActivity extends Activity {
                 JSONObject o = new JSONObject();
                 o.put("title", tw.getTitle() != null ? tw.getTitle() : "");
                 o.put("url", tw.getUrl() != null ? tw.getUrl() : "");
+                TabInfo ti = info(tw);
+                o.put("locked", ti.locked);
+                o.put("thumb", ti.thumb);
+                o.put("icon", ti.icon);
                 t.put(o);
             }
             s.put("tabs", t);
@@ -465,7 +499,15 @@ public class MainActivity extends Activity {
                     return true;
                 }
                 if (scheme.equals("http") || scheme.equals("https")) return false;
-                openExternal(uri.toString(), view);
+                if (request.hasGesture()) {
+                    openExternal(uri.toString(), view);
+                } else if (uri.toString().startsWith("intent:")) {
+                    // Siden prøvde å åpne en app av seg selv: bruk nettversjonen i stedet, hvis den finnes
+                    try {
+                        String fb = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).getStringExtra("browser_fallback_url");
+                        if (fb != null && (fb.startsWith("https://") || fb.startsWith("http://"))) view.loadUrl(fb);
+                    } catch (java.net.URISyntaxException ignored) { }
+                }
                 return true;
             }
 
@@ -531,6 +573,12 @@ public class MainActivity extends Activity {
             public void onReceivedTitle(WebView view, String title) {
                 pushState();
             }
+
+            @Override
+            public void onReceivedIcon(WebView view, Bitmap icon) {
+                info(view).icon = toDataUrl(Bitmap.createScaledBitmap(icon, 48, 48, true), Bitmap.CompressFormat.PNG, 100);
+                pushState();
+            }
         });
 
         w.setDownloadListener((url, ua, cd, mime, len) -> openExternal(url, w));
@@ -548,7 +596,7 @@ public class MainActivity extends Activity {
     private void showTab(int i) {
         if (i < 0 || i >= tabs.size()) return;
         WebView old = web();
-        if (old != null) { old.onPause(); tabContainer.removeView(old); }
+        if (old != null) { captureThumb(old); old.onPause(); tabContainer.removeView(old); }
         current = i;
         WebView w = tabs.get(i);
         tabContainer.addView(w, new FrameLayout.LayoutParams(-1, -1));
@@ -569,10 +617,54 @@ public class MainActivity extends Activity {
         boolean wasCurrent = i == current;
         if (wasCurrent) { tabContainer.removeView(w); current = -1; }
         tabs.remove(i);
+        info.remove(w);
         w.destroy();
         if (tabs.isEmpty()) { newTab(HOME); return; }
         if (wasCurrent) showTab(Math.min(i, tabs.size() - 1));
         else { if (i < current) current--; pushState(); saveTabs(); }
+    }
+
+    /** Lukker flere faner. Låste faner lukkes ikke (med mindre force). */
+    private void closeTabsAt(int[] idx, boolean force) {
+        java.util.List<WebView> toClose = new ArrayList<>();
+        for (int i : idx) if (i >= 0 && i < tabs.size() && (force || !info(tabs.get(i)).locked)) toClose.add(tabs.get(i));
+        if (toClose.isEmpty()) { pushState(); return; }
+        WebView cur = web();
+        boolean curClosed = toClose.contains(cur);
+        if (curClosed) { tabContainer.removeView(cur); current = -1; }
+        for (WebView w : toClose) { tabs.remove(w); info.remove(w); w.destroy(); }
+        if (tabs.isEmpty()) { newTab(HOME); return; }
+        if (curClosed) showTab(0); else { current = tabs.indexOf(cur); pushState(); saveTabs(); }
+    }
+
+    private static int[] parseIdx(String json) {
+        try {
+            JSONArray a = new JSONArray(json);
+            int[] r = new int[a.length()];
+            for (int i = 0; i < r.length; i++) r[i] = a.getInt(i);
+            return r;
+        } catch (JSONException e) { return new int[0]; }
+    }
+
+    /** Lite bilde av fanen til fanesiden. */
+    private void captureThumb(WebView w) {
+        if (w == null || w.getWidth() == 0 || w.getHeight() == 0) return;
+        try {
+            float k = 0.25f;
+            Bitmap b = Bitmap.createBitmap(Math.round(w.getWidth() * k), Math.round(w.getHeight() * k), Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas c = new android.graphics.Canvas(b);
+            c.scale(k, k);
+            c.translate(-w.getScrollX(), -w.getScrollY());
+            w.draw(c);
+            info(w).thumb = toDataUrl(b, Bitmap.CompressFormat.JPEG, 60);
+        } catch (Throwable ignored) { }
+    }
+
+    private static String toDataUrl(Bitmap b, Bitmap.CompressFormat fmt, int q) {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        b.compress(fmt, q, o);
+        return "data:image/" + (fmt == Bitmap.CompressFormat.PNG ? "png" : "jpeg") + ";base64,"
+                + android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP);
     }
 
     private void load(String url) {
@@ -664,8 +756,13 @@ public class MainActivity extends Activity {
 
     private void saveTabs() {
         JSONArray a = new JSONArray();
-        for (WebView w : tabs) a.put(w.getUrl() != null ? w.getUrl() : HOME);
-        prefs().edit().putString("tabs", a.toString()).putInt("current", current).apply();
+        JSONArray locked = new JSONArray();
+        for (int i = 0; i < tabs.size(); i++) {
+            WebView w = tabs.get(i);
+            a.put(w.getUrl() != null ? w.getUrl() : HOME);
+            if (info(w).locked) locked.put(i);
+        }
+        prefs().edit().putString("tabs", a.toString()).putString("locked", locked.toString()).putInt("current", current).apply();
     }
 
     /** Henter fanene fra forrige gang, men åpner alltid på hjemmesiden. */
@@ -680,6 +777,7 @@ public class MainActivity extends Activity {
                 w.loadUrl(url);
                 if (homeIndex < 0 && isHomeUrl(url)) homeIndex = i;
             }
+            for (int i : parseIdx(prefs().getString("locked", "[]"))) if (i < tabs.size()) info(tabs.get(i)).locked = true;
         } catch (JSONException ignored) { }
         if (homeIndex >= 0) showTab(homeIndex);
         else newTab(HOME);
@@ -710,8 +808,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        if (updater != null && updater.isReady()) updater.install(false);
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        resumed = false;
         saveTabs();
         WebView w = web();
         if (w != null) w.onPause();
@@ -720,6 +825,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
+        if (updater != null) {
+            updater.showPendingConfirm();
+            if (System.currentTimeMillis() - lastUpdateCheck > 10 * 60 * 1000) {
+                lastUpdateCheck = System.currentTimeMillis();
+                root.postDelayed(() -> updater.checkAndDownload(), 1500);
+            }
+        }
         WebView w = web();
         if (w != null) w.onResume();
     }

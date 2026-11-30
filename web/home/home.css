@@ -4,8 +4,8 @@
 :root {
   --inset-top: 24px;     /* settes fra Android */
   --ease-soft: cubic-bezier(0.25, 1, 0.4, 1);
-  --text: #2b2545;
-  --text-soft: rgba(43, 37, 69, 0.6);
+  --text: #3a2a22;
+  --text-soft: rgba(58, 42, 34, 0.6);
   --glass: rgba(255, 255, 255, 0.42);
   font-family: ui-sans-serif, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -13,16 +13,16 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; min-height: 100%; }
 /* Bakgrunnsfargen brukes også av baren til å velge svart eller hvit tekst */
-body { min-height: 100vh; color: var(--text); overflow-x: hidden; background-color: #ece2f7; }
+body { min-height: 100vh; color: var(--text); overflow-x: hidden; background-color: #fff0e4; }
 
 /* ---------- Bakgrunn: rolig pastell-"mesh" ---------- */
 .bg { position: fixed; inset: 0; overflow: hidden; z-index: 0;
-  background: linear-gradient(165deg, #dde6ff 0%, #e9ddff 34%, #fbdcec 66%, #ffe4cf 100%); }
+  background: linear-gradient(165deg, #fff6ea 0%, #ffe9d6 34%, #ffdcc8 66%, #fff1dc 100%); }
 .blob { position: absolute; width: 90vmax; height: 90vmax; border-radius: 50%; opacity: 0.7; will-change: transform; }
-.b1 { background: radial-gradient(circle, rgba(170, 200, 255, 0.9) 0%, rgba(170, 200, 255, 0) 62%); top: -35vmax; left: -30vmax; animation: drift1 40s ease-in-out infinite alternate; }
-.b2 { background: radial-gradient(circle, rgba(255, 190, 220, 0.85) 0%, rgba(255, 190, 220, 0) 60%); bottom: -40vmax; right: -35vmax; animation: drift2 46s ease-in-out infinite alternate; }
-.b3 { background: radial-gradient(circle, rgba(205, 185, 255, 0.85) 0%, rgba(205, 185, 255, 0) 60%); top: 20vh; left: -45vmax; animation: drift3 54s ease-in-out infinite alternate; }
-.b4 { background: radial-gradient(circle, rgba(255, 215, 180, 0.8) 0%, rgba(255, 215, 180, 0) 58%); top: 5vh; right: -50vmax; animation: drift4 49s ease-in-out infinite alternate; }
+.b1 { background: radial-gradient(circle, rgba(255, 200, 150, 0.85) 0%, rgba(255, 200, 150, 0) 62%); top: -35vmax; left: -30vmax; animation: drift1 40s ease-in-out infinite alternate; }
+.b2 { background: radial-gradient(circle, rgba(255, 186, 170, 0.75) 0%, rgba(255, 186, 170, 0) 60%); bottom: -40vmax; right: -35vmax; animation: drift2 46s ease-in-out infinite alternate; }
+.b3 { background: radial-gradient(circle, rgba(255, 226, 160, 0.8) 0%, rgba(255, 226, 160, 0) 60%); top: 20vh; left: -45vmax; animation: drift3 54s ease-in-out infinite alternate; }
+.b4 { background: radial-gradient(circle, rgba(255, 210, 190, 0.8) 0%, rgba(255, 210, 190, 0) 58%); top: 5vh; right: -50vmax; animation: drift4 49s ease-in-out infinite alternate; }
 @keyframes drift1 { to { transform: translate(28vw, 22vh) scale(1.15); } }
 @keyframes drift2 { to { transform: translate(-30vw, -26vh) scale(1.1); } }
 @keyframes drift3 { to { transform: translate(40vw, -10vh) scale(0.9); } }
@@ -32,9 +32,9 @@ body { min-height: 100vh; color: var(--text); overflow-x: hidden; background-col
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 @media (prefers-color-scheme: dark) {
-  :root { --text: #f3eefe; --text-soft: rgba(243, 238, 254, 0.65); --glass: rgba(255, 255, 255, 0.12); }
-  body { background-color: #2a2440; }
-  .bg { background: linear-gradient(165deg, #222a4a 0%, #2d2550 36%, #3d2846 68%, #43302f 100%); }
+  :root { --text: #fff1e6; --text-soft: rgba(255, 241, 230, 0.65); --glass: rgba(255, 255, 255, 0.12); }
+  body { background-color: #33261f; }
+  .bg { background: linear-gradient(165deg, #2c231e 0%, #3a2a22 36%, #45302a 68%, #4a3726 100%); }
   .blob { opacity: 0.35; }
 }
 
@@ -46,7 +46,7 @@ body { min-height: 100vh; color: var(--text); overflow-x: hidden; background-col
   -webkit-backdrop-filter: blur(10px) saturate(150%);
   backdrop-filter: blur(10px) saturate(150%);
   box-shadow: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.6), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.4),
-    0 6px 18px rgba(80, 60, 140, 0.12);
+    0 6px 18px rgba(160, 90, 40, 0.12);
   transition: transform 0.3s var(--ease-soft);
 }
 .lg:active { transform: scale(0.95); }
@@ -70,7 +70,7 @@ body { min-height: 100vh; color: var(--text); overflow-x: hidden; background-col
 }
 .logo { width: 92px; height: 92px; border-radius: 30px; display: grid; place-items: center; margin-bottom: 16px; }
 .logo:active { transform: none; }
-.logo svg { width: 80px; height: 80px; filter: drop-shadow(0 4px 10px rgba(120, 90, 200, 0.3)); }
+.logo svg { width: 80px; height: 80px; filter: drop-shadow(0 4px 10px rgba(200, 110, 60, 0.3)); }
 .greeting { margin: 0 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-soft); }
 .hero h1 { margin: 0 0 26px; font-size: clamp(36px, 10.5vw, 48px); font-weight: 800; letter-spacing: -0.03em; }
 

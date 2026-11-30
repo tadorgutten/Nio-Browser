@@ -34,7 +34,7 @@
     css(root, {
       position: 'fixed', left: '0', top: '0', width: '0', height: '0',
       margin: '0', padding: '0', border: '0', 'pointer-events': 'none',
-      'z-index': '2147483646', display: 'block', overflow: 'visible',
+      'z-index': '2147483647', display: 'block', overflow: 'visible',
       transform: 'none', filter: 'none', opacity: '1', visibility: 'visible',
     });
 
