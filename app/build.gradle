@@ -1,0 +1,68 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Signeringsnøkkelen: lokalt fra signering/keystore.properties,
+// på GitHub fra hemmelighetene (secrets) i repoet.
+def keyProps = new Properties()
+def keyFile = rootProject.file('signering/keystore.properties')
+if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+def ciKeystore = System.getenv('NIO_KEYSTORE_FILE')
+
+// Versjonsnummer: på GitHub øker det for hvert bygg, så appen ser at det finnes en ny versjon.
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()
+
+android {
+    namespace 'no.nettleser'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'no.nettleser'
+        minSdk 30
+        targetSdk 36
+        versionCode 100 + buildNumber
+        versionName "0.${buildNumber}"
+        buildConfigField 'String', 'UPDATE_REPO', '"tadorgutten/Nio-Browser"'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    // Nettsidene (HTML/CSS/JS) ligger i ../web og pakkes inn i appen
+    sourceSets {
+        main { assets.srcDirs = ['../web'] }
+    }
+
+    signingConfigs {
+        release {
+            if (ciKeystore) {
+                storeFile file(ciKeystore)
+                storePassword System.getenv('NIO_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('NIO_KEY_ALIAS')
+                keyPassword System.getenv('NIO_KEY_PASSWORD')
+            } else if (keyProps['storeFile']) {
+                storeFile rootProject.file('app/' + keyProps['storeFile'])
+                storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']
+                keyPassword keyProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            // Samme nøkkel også lokalt, så alle versjoner kan installeres over hverandre
+            if (ciKeystore || keyProps['storeFile']) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

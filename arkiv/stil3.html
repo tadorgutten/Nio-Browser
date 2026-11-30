@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nettleser – stil 3 (lydreaktivt vann)</title>
+  <link rel="stylesheet" href="stil3.css">
+</head>
+<body>
+  <div id="container">
+    <canvas id="gl"></canvas>
+
+    <div id="controls">
+      <button id="audioBtn">[ play ]</button>
+    </div>
+    <button class="help-hint" id="helpHint">[ innstillinger ]</button>
+
+    <div class="info">
+      <div>Dra fingeren for å lage lydreaktive bølger</div>
+      <div class="credit">Music by me &bull; Shader inspiration by XOR</div>
+    </div>
+
+    <div class="nogl" id="nogl" hidden></div>
+  </div>
+
+  <!-- Innstillingspanelet (erstatter Tweakpane fra originalen) -->
+  <div class="panel" id="panel" hidden>
+    <div class="panel__title">Audio-Reactive Water Shader <button id="closePanel">✕</button></div>
+
+    <label class="field">Preset
+      <select id="preset"></select>
+    </label>
+
+    <div class="folder">Animation</div>
+    <label class="field">Speed <span data-out="animationSpeed"></span>
+      <input type="range" data-key="animationSpeed" min="0.1" max="3" step="0.1">
+    </label>
+
+    <div class="folder">Audio Reactive</div>
+    <div class="meter">Bass <i><b id="mBass"></b></i></div>
+    <div class="meter">Mid <i><b id="mMid"></b></i></div>
+    <div class="meter">Treble <i><b id="mTreble"></b></i></div>
+    <div class="meter">Overall <i><b id="mOverall"></b></i></div>
+    <label class="field">Reactivity <span data-out="audioReactivity"></span>
+      <input type="range" data-key="audioReactivity" min="0" max="3" step="0.1">
+    </label>
+    <label class="field">Bass response <span data-out="bassResponse"></span>
+      <input type="range" data-key="bassResponse" min="0" max="3" step="0.1">
+    </label>
+    <label class="field">Mid response <span data-out="midResponse"></span>
+      <input type="range" data-key="midResponse" min="0" max="3" step="0.1">
+    </label>
+    <label class="field">Treble response <span data-out="trebleResponse"></span>
+      <input type="range" data-key="trebleResponse" min="0" max="3" step="0.1">
+    </label>
+
+    <div class="folder">Water</div>
+    <label class="field">Water strength <span data-out="waterStrength"></span>
+      <input type="range" data-key="waterStrength" min="0" max="1" step="0.05">
+    </label>
+    <label class="field">Ripple strength <span data-out="rippleStrength"></span>
+      <input type="range" data-key="rippleStrength" min="0" max="1" step="0.05">
+    </label>
+    <label class="field">Finger intensity <span data-out="mouseIntensity"></span>
+      <input type="range" data-key="mouseIntensity" min="0.1" max="3" step="0.1">
+    </label>
+    <label class="field">Tap intensity <span data-out="clickIntensity"></span>
+      <input type="range" data-key="clickIntensity" min="0.5" max="6" step="0.1">
+    </label>
+
+    <div class="folder">Text</div>
+    <label class="check"><input type="checkbox" id="showText" checked> Show text</label>
+
+    <div class="folder">Audio</div>
+    <label class="field">Volume <span data-out="audioVolume"></span>
+      <input type="range" data-key="audioVolume" min="0" max="1" step="0.1">
+    </label>
+
+    <div class="folder">Test</div>
+    <p class="fps">FPS: <b id="fps">–</b></p>
+    <a class="switch" href="index.html">← Alle stiler</a>
+  </div>
+
+  <script src="stil3.js"></script>
+</body>
+</html>

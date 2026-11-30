@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nettleser – velg stil</title>
+  <style>
+    :root { --inset-top: env(safe-area-inset-top, 0px); --inset-bottom: env(safe-area-inset-bottom, 0px); }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: system-ui, -apple-system, Roboto, sans-serif;
+      color: #fff;
+      min-height: 100vh;
+      padding: calc(var(--inset-top) + 40px) 20px calc(var(--inset-bottom) + 30px);
+      background:
+        radial-gradient(60% 50% at 20% 20%, rgba(0,255,163,.45), transparent 70%),
+        radial-gradient(50% 50% at 85% 40%, rgba(122,92,255,.6), transparent 70%),
+        radial-gradient(70% 50% at 40% 95%, rgba(0,194,255,.45), transparent 70%),
+        #07101f;
+    }
+    h1 { font-size: 2.2rem; margin: 0 0 6px; }
+    p.sub { margin: 0 0 28px; opacity: .75; }
+    a.card {
+      display: block; text-decoration: none; color: inherit;
+      padding: 20px 22px; margin-bottom: 14px; border-radius: 26px;
+      background: rgba(255,255,255,.14);
+      -webkit-backdrop-filter: blur(10px) saturate(150%);
+      backdrop-filter: blur(10px) saturate(150%);
+      box-shadow: inset 2px 2px 1px rgba(255,255,255,.35), inset -1px -1px 1px rgba(255,255,255,.3), 0 6px 16px rgba(0,0,0,.25);
+      transition: transform .3s cubic-bezier(0.175, 0.885, 0.32, 2.2);
+    }
+    a.card:active { transform: scale(.96); }
+    a.card b { font-size: 1.15rem; display: block; }
+    a.card span { opacity: .75; font-size: .9rem; }
+    a.card.new { background: rgba(255,255,255,.24); }
+  </style>
+</head>
+<body>
+  <h1>Stiltest</h1>
+  <p class="sub">Velg en stil å prøve. Tilbake-knappen tar deg hit igjen.</p>
+
+  <a class="card new" href="stil4.html"><b>Stil 4 · Liquid Glass UI ✨</b><span>Menyer, kort, popup og sveipbar meny nederst</span></a>
+  <a class="card" href="stil2.html"><b>Stil 2 · WebGL-glass</b><span>Ekte lysbrytning med shader over motiver</span></a>
+  <a class="card" href="stil3.html"><b>Stil 3 · Lydreaktivt vann</b><span>Animert vann-shader med musikk</span></a>
+</body>
+</html>

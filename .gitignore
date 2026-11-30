@@ -1,0 +1,15 @@
+# Bygg
+.gradle/
+build/
+app/build/
+*.apk
+*.iml
+.idea/
+local.properties
+
+# Signeringsnøkkelen skal ALDRI på GitHub (den ligger som hemmelighet der)
+signering/
+*.jks
+*.keystore
+
+.claude/

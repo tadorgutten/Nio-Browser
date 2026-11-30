@@ -1,0 +1,297 @@
+/* =========================================================
+   Nio Browser – glassbaren og sidene over nettsidene
+   ========================================================= */
+:root {
+  font-family: ui-sans-serif, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+
+  --lg-spring: cubic-bezier(0.175, 0.885, 0.32, 2.2);
+  --lg-shadow: 0 6px 6px rgba(0, 0, 0, 0.1), 0 0 22px rgba(0, 0, 0, 0.1);
+
+  /* Lys modus: lys tint og mørke ikoner */
+  --tint: rgba(255, 255, 255, 0.4);
+  --shine-a: rgba(255, 255, 255, 0.65);
+  --shine-b: rgba(255, 255, 255, 0.45);
+  --fg: #1c1c1e;
+  --fg-soft: rgba(28, 28, 30, 0.55);
+  --icon-shadow: none;
+  --press: rgba(255, 255, 255, 0.6);
+  --card: rgba(255, 255, 255, 0.35);
+  --page-tint: rgba(255, 255, 255, 0.25);
+  --accent: #0a84ff;
+
+  /* Settes fra Android-koden */
+  --inset-top: 24px;
+  --inset-bottom: 0px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tint: rgba(30, 30, 34, 0.42);
+    --shine-a: rgba(255, 255, 255, 0.28);
+    --shine-b: rgba(255, 255, 255, 0.18);
+    --fg: #f2f2f7;
+    --fg-soft: rgba(242, 242, 247, 0.55);
+    --press: rgba(255, 255, 255, 0.18);
+    --card: rgba(60, 60, 67, 0.4);
+    --page-tint: rgba(10, 10, 14, 0.3);
+  }
+}
+/* Over hjemmesiden (fargerik bakgrunn): hvite ikoner med skygge, nesten klart glass */
+body.on-color {
+  --tint: rgba(255, 255, 255, 0.12);
+  --shine-a: rgba(255, 255, 255, 0.5);
+  --shine-b: rgba(255, 255, 255, 0.32);
+  --fg: #ffffff;
+  --fg-soft: rgba(255, 255, 255, 0.85);
+  --icon-shadow: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+  --press: rgba(255, 255, 255, 0.28);
+  --card: rgba(255, 255, 255, 0.16);
+  --page-tint: rgba(255, 255, 255, 0.06);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+body { color: var(--fg); user-select: none; -webkit-user-select: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Glassflate (lagene legges til av bar.js) ---------- */
+.lg {
+  --lg-radius: 34px;
+  position: relative;
+  border-radius: var(--lg-radius);
+  box-shadow: var(--lg-shadow);
+  isolation: isolate;
+}
+.lg__tint, .lg__shine { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.lg__tint { z-index: 0; background: var(--tint); opacity: var(--tint-k, 1); transition: background-color 0.3s ease; }
+.lg__shine { z-index: 1; box-shadow: inset 2px 2px 1px 0 var(--shine-a), inset -1px -1px 1px 1px var(--shine-b); }
+.lg__content { position: relative; z-index: 2; }
+
+/* ---------- Bunnbaren ---------- */
+.bar {
+  position: fixed;
+  left: 10px; right: 10px;
+  bottom: calc(var(--inset-bottom) + 2px);
+  z-index: 10;
+}
+.bar > .lg__content { padding: 6px 8px 4px; display: flex; flex-direction: column; }
+
+/* Søkefeltet er usynlig – bare ikonet og teksten vises, men hele raden kan trykkes */
+.field {
+  position: relative;
+  height: 50px;
+  display: flex; align-items: center; gap: 12px;
+  padding: 0 14px;
+  border-radius: 999px;
+  cursor: text;
+}
+.field__icon { width: 22px; height: 22px; flex: none; color: var(--fg); filter: var(--icon-shadow); }
+#address {
+  flex: 1; min-width: 0; height: 100%;
+  border: 0; outline: 0; background: transparent;
+  font: inherit; font-size: 17px; font-weight: 500;
+  color: var(--fg);
+  text-shadow: var(--text-shadow, none);
+  padding: 0;
+  user-select: text; -webkit-user-select: text;
+}
+body.on-color #address { --text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+#address::placeholder { color: var(--fg-soft); font-weight: 500; }
+
+.field__progress {
+  position: absolute; left: 18px; right: 18px; bottom: 2px; height: 2.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  transition: transform 0.25s ease, opacity 0.35s ease 0.15s;
+}
+.field.is-loading .field__progress { opacity: 1; transition: transform 0.25s ease, opacity 0.1s; }
+
+/* Knapperad */
+.buttons { display: flex; justify-content: space-between; align-items: center; height: 52px; }
+.btn {
+  position: relative;
+  flex: 1 1 0;
+  height: 48px;
+  display: grid; place-items: center;
+  color: var(--fg);
+}
+.buttons .btn svg { width: 27px; height: 27px; position: relative; z-index: 1; filter: var(--icon-shadow); }
+.buttons .btn .dots { fill: currentColor; stroke: none; }
+.btn:disabled { opacity: 0.4; }
+
+/* Trykk-animasjon: en glassboble spretter fram bak ikonet og forsvinner igjen */
+.btn::before {
+  content: '';
+  position: absolute;
+  inset: 2px 8px;
+  border-radius: 999px;
+  background: var(--press);
+  box-shadow: inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.55), inset -1px -1px 1px rgba(255, 255, 255, 0.35),
+    0 4px 12px rgba(0, 0, 0, 0.1);
+  opacity: 0;
+  transform: scale(0.55);
+  transition: opacity 0.35s ease, transform 0.45s var(--lg-spring);
+  pointer-events: none;
+}
+.btn svg { transition: transform 0.45s var(--lg-spring); }
+.btn.is-pressed::before { opacity: 1; transform: scale(1.06); transition: opacity 0.08s ease, transform 0.35s var(--lg-spring); }
+.btn.is-pressed svg { transform: scale(0.86); transition: transform 0.12s ease-out; }
+
+/* ---------- Helsides glass (faner og bokmerker) ---------- */
+.page {
+  position: fixed; inset: 0;
+  z-index: 6;
+  background: var(--page-tint);
+  padding: calc(var(--inset-top) + 14px) 14px 0;
+  display: flex; flex-direction: column;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.page[hidden] { display: none; }
+.page.is-open { opacity: 1; }
+.page__head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 4px 4px 14px;
+}
+.page__head h1 {
+  margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em;
+  text-shadow: var(--head-shadow, none);
+}
+body.on-color .page__head h1 { --head-shadow: 0 2px 14px rgba(0, 0, 0, 0.25); }
+.round { width: 46px; height: 46px; --lg-radius: 999px; display: grid; place-items: center; transition: transform 0.4s var(--lg-spring); }
+.round > .lg__content { display: grid; place-items: center; }
+.round svg { width: 24px; height: 24px; filter: var(--icon-shadow); }
+.round:active { transform: scale(0.9); }
+
+.grid, .list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 2px var(--bottom-space, 170px);
+  -webkit-overflow-scrolling: touch;
+}
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; }
+.list { display: flex; flex-direction: column; gap: 10px; }
+
+/* Hvert kort er sin egen glassflate */
+.card {
+  --lg-radius: 26px;
+  --tint: var(--card);
+  text-align: left;
+  opacity: 0;
+  transform: translateY(14px) scale(0.94);
+  transition: opacity 0.3s ease, transform 0.55s var(--lg-spring);
+}
+.page.is-open .card { opacity: 1; transform: none; }
+.card:active { transform: scale(0.96) !important; transition: transform 0.15s ease; }
+.card.is-current .lg__shine { box-shadow: inset 0 0 0 2.5px var(--accent), inset 2px 2px 1px 0 var(--shine-a); }
+
+.tabcard { height: 176px; }
+.tabcard > .lg__content { height: 100%; padding: 14px; display: flex; flex-direction: column; }
+.card__top { display: flex; justify-content: space-between; align-items: flex-start; }
+.badge {
+  width: 38px; height: 38px; border-radius: 12px;
+  display: grid; place-items: center;
+  font-weight: 800; font-size: 17px; color: #fff;
+  background: var(--badge, #6e7bf2);
+  box-shadow: inset 1px 1px 1px rgba(255,255,255,.4);
+}
+.x { width: 32px; height: 32px; margin: -4px -4px 0 0; border-radius: 999px; display: grid; place-items: center; }
+.x svg { width: 16px; height: 16px; }
+.x:active { background: var(--press); }
+.card__title {
+  margin-top: auto;
+  font-size: 15px; font-weight: 700; line-height: 1.25;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.card__url { margin-top: 4px; font-size: 12.5px; color: var(--fg-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.rowcard > .lg__content { display: flex; align-items: center; gap: 12px; padding: 12px 10px 12px 12px; }
+.rowcard .card__text { flex: 1; min-width: 0; }
+.rowcard .card__title { margin-top: 0; -webkit-line-clamp: 1; }
+.empty {
+  --lg-radius: 26px; --tint: var(--card);
+  padding: 22px; text-align: center; font-size: 15px; color: var(--fg-soft);
+}
+.empty > .lg__content { line-height: 1.5; }
+
+/* ---------- Menyen (tre prikker) ---------- */
+.scrim { position: fixed; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.15); opacity: 0; transition: opacity 0.3s ease; }
+.scrim.is-open { opacity: 1; }
+.scrim[hidden] { display: none; }
+.sheet {
+  position: fixed;
+  right: 12px; width: min(260px, calc(100vw - 24px));
+  z-index: 8;
+  --lg-radius: 26px;
+  transform-origin: 90% 100%;
+  opacity: 0;
+  transform: translateY(12px) scale(0.85);
+  transition: opacity 0.2s ease, transform 0.5s var(--lg-spring);
+}
+.sheet[hidden] { display: none; }
+.sheet.is-open { opacity: 1; transform: none; }
+.sheet > .lg__content { padding: 8px; }
+.menu { display: flex; flex-direction: column; }
+.menu__item {
+  display: flex; align-items: center; gap: 14px;
+  padding: 13px 12px; border-radius: 16px;
+  font-size: 16px; font-weight: 500; text-align: left;
+}
+.menu__item svg { width: 22px; height: 22px; }
+.menu__item:active { background: var(--press); }
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed; left: 50%; z-index: 20;
+  transform: translate(-50%, 10px);
+  padding: 10px 18px; border-radius: 999px;
+  background: rgba(28, 28, 30, 0.86); color: #fff;
+  font-size: 14px; font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.35s var(--lg-spring);
+  white-space: nowrap;
+}
+.toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+.toast[hidden] { display: none; }
+
+/* ---------- Innstillinger ---------- */
+.setcard { opacity: 1; transform: none; }
+.setcard > .lg__content { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.setcard:active { transform: none !important; }
+.set__title { font-size: 15px; font-weight: 700; }
+.seg { display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: var(--card); }
+.seg button {
+  flex: 1; padding: 9px 4px; border-radius: 999px;
+  font-size: 14px; font-weight: 600;
+  transition: background-color 0.2s ease, transform 0.35s var(--lg-spring);
+}
+.seg button:active { transform: scale(0.94); }
+.seg button.is-on { background: var(--press); box-shadow: inset 1.5px 1.5px 1px rgba(255,255,255,.5), 0 2px 8px rgba(0,0,0,.12); }
+.set__row { display: flex; flex-wrap: wrap; justify-content: space-between; font-size: 15px; font-weight: 500; }
+.set__row b { font-weight: 600; color: var(--fg-soft); }
+.set__row input { width: 100%; margin-top: 8px; accent-color: var(--accent); }
+.set__reset { align-self: flex-start; padding: 8px 16px; border-radius: 999px; background: var(--card); font-size: 14px; font-weight: 600; }
+.set__line { display: flex; justify-content: space-between; font-size: 15px; font-weight: 500; }
+.set__line span:last-child { color: var(--fg-soft); }
+.page .list > .setcard { flex: none; }
+
+/* ---------- Ny versjon ---------- */
+.update {
+  position: fixed; left: 10px; right: 10px; z-index: 9;
+  --lg-radius: 26px;
+  opacity: 0; transform: translateY(14px) scale(0.94);
+  transition: opacity 0.25s ease, transform 0.5s var(--lg-spring);
+}
+.update[hidden] { display: none; }
+.update.is-open { opacity: 1; transform: none; }
+.update > .lg__content { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 16px; }
+.update__text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; }
+.update__text span { color: var(--fg-soft); font-size: 12.5px; }
+.update__btn { padding: 9px 16px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 700; font-size: 14px; }
+.update__btn:active { transform: scale(0.94); }
+.update__x { width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; }
+.update__x svg { width: 16px; height: 16px; }

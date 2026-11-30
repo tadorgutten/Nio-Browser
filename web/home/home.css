@@ -1,0 +1,103 @@
+/* =========================================================
+   Nio Browser – hjemmeside og innstillinger
+   ========================================================= */
+:root {
+  --inset-top: 24px;     /* settes fra Android */
+  --inset-bottom: 140px; /* plass til baren nederst */
+  --lg-spring: cubic-bezier(0.175, 0.885, 0.32, 2.2);
+  font-family: ui-sans-serif, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; min-height: 100%; }
+body { min-height: 100vh; color: #fff; overflow-x: hidden; background: #6f7cf0; }
+
+/* ---------- Bakgrunn: levende "mesh"-gradient ---------- */
+.bg { position: fixed; inset: 0; overflow: hidden; z-index: 0; background: linear-gradient(160deg, #5b8def 0%, #8f7bf0 38%, #c58ae6 66%, #f2a7c8 100%); }
+.blob {
+  position: absolute;
+  width: 90vmax; height: 90vmax;
+  border-radius: 50%;
+  opacity: 0.75;
+  will-change: transform;
+}
+.b1 { background: radial-gradient(circle, rgba(64, 224, 255, 0.85) 0%, rgba(64, 224, 255, 0) 62%); top: -35vmax; left: -30vmax; animation: drift1 38s ease-in-out infinite alternate; }
+.b2 { background: radial-gradient(circle, rgba(255, 120, 200, 0.8) 0%, rgba(255, 120, 200, 0) 60%); bottom: -40vmax; right: -35vmax; animation: drift2 44s ease-in-out infinite alternate; }
+.b3 { background: radial-gradient(circle, rgba(130, 90, 255, 0.85) 0%, rgba(130, 90, 255, 0) 60%); top: 20vh; left: -45vmax; animation: drift3 52s ease-in-out infinite alternate; }
+.b4 { background: radial-gradient(circle, rgba(255, 196, 140, 0.75) 0%, rgba(255, 196, 140, 0) 58%); top: 5vh; right: -50vmax; animation: drift4 47s ease-in-out infinite alternate; }
+@keyframes drift1 { to { transform: translate(28vw, 22vh) scale(1.15); } }
+@keyframes drift2 { to { transform: translate(-30vw, -26vh) scale(1.1); } }
+@keyframes drift3 { to { transform: translate(40vw, -10vh) scale(0.9); } }
+@keyframes drift4 { to { transform: translate(-35vw, 30vh) scale(1.2); } }
+/* Fint korn så fargene ikke ser "flate" ut */
+.grain {
+  position: absolute; inset: 0; opacity: 0.08; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  .bg { background: linear-gradient(160deg, #1b2350 0%, #2e1f5e 40%, #4b2263 70%, #6b2a55 100%); }
+  .blob { opacity: 0.55; }
+}
+
+/* ---------- Glassflate ---------- */
+.lg {
+  position: relative;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  backdrop-filter: blur(10px) saturate(160%);
+  box-shadow: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.5), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.35),
+    0 6px 16px rgba(0, 0, 0, 0.12);
+  transition: transform 0.4s var(--lg-spring);
+}
+.lg:active { transform: scale(0.92); }
+
+/* ---------- Hjemmeside ---------- */
+.top {
+  position: fixed; z-index: 5;
+  top: calc(var(--inset-top) + 10px); right: 16px; left: 16px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.icon-btn { width: 46px; height: 46px; display: grid; place-items: center; color: #fff; text-decoration: none; }
+.icon-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
+
+.hero {
+  position: relative; z-index: 1;
+  min-height: 100vh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(var(--inset-top) + 70px) 24px var(--inset-bottom);
+  text-align: center;
+}
+.logo {
+  width: 74px; height: 74px; border-radius: 24px;
+  display: grid; place-items: center;
+  font-size: 34px; font-weight: 800; letter-spacing: -0.04em;
+  margin-bottom: 18px;
+}
+.hero h1 {
+  margin: 0;
+  font-size: clamp(40px, 12vw, 56px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  text-shadow: 0 2px 24px rgba(40, 20, 90, 0.35);
+}
+.hero p { margin: 8px 0 0; font-size: 16px; opacity: 0.85; font-weight: 500; }
+.greeting { font-size: 14px !important; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.7 !important; margin: 0 0 6px !important; }
+
+/* ---------- Innstillinger ---------- */
+.page { position: relative; z-index: 1; padding: calc(var(--inset-top) + 76px) 16px var(--inset-bottom); }
+.page h1 { margin: 0 4px 18px; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; text-shadow: 0 2px 18px rgba(40,20,90,.3); }
+.card {
+  border-radius: 26px;
+  padding: 6px 0;
+  margin-bottom: 16px;
+}
+.card:active { transform: none; }
+.row {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 14px 18px;
+  font-size: 16px; font-weight: 500;
+}
+.row + .row { border-top: 1px solid rgba(255, 255, 255, 0.22); }
+.row span:last-child { opacity: 0.75; font-size: 14px; text-align: right; }
+.note { text-align: center; opacity: 0.75; font-size: 13px; margin-top: 6px; }

@@ -1,0 +1,155 @@
+@font-face {
+  font-family: "GT Standard";
+  src: url("https://assets.codepen.io/7558/GT-Standard-VF-Trial.woff2") format("woff2-variations");
+  font-weight: 300 900;
+  font-stretch: 0% 150%;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PPSupplyMono";
+  src: url("https://assets.codepen.io/7558/PPSupplyMono-Regular.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Settes fra Android-koden (status- og navigasjonslinje) */
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body { height: 100%; }
+
+body {
+  overflow: hidden;
+  background: #000;
+  font-family: "PPSupplyMono", ui-monospace, monospace;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+#container {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+}
+
+#gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+button {
+  background: none;
+  color: white;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  text-transform: uppercase;
+  transition: opacity 0.2s ease;
+}
+button:active { opacity: 0.7; }
+
+#controls {
+  position: absolute;
+  top: calc(var(--inset-top) + 14px);
+  left: 14px;
+  z-index: 100;
+  opacity: 0.6;
+}
+#audioBtn { padding: 8px 4px; }
+
+.help-hint {
+  position: absolute;
+  top: calc(var(--inset-top) + 14px);
+  right: 14px;
+  padding: 8px 4px;
+  font-size: 11px;
+  opacity: 0.5;
+  z-index: 1000;
+  transition: opacity 0.3s ease;
+}
+.help-hint.hidden { opacity: 0; pointer-events: none; }
+
+.info {
+  position: absolute;
+  bottom: calc(var(--inset-bottom) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 92vw;
+  color: white;
+  font-size: 10px;
+  text-transform: uppercase;
+  text-align: center;
+  z-index: 1000;
+  line-height: 1.4;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.credit { margin-top: 4px; opacity: 0.6; font-size: 10px; }
+
+.nogl {
+  position: absolute; left: 20px; right: 20px; top: 40%;
+  color: #fff; background: #222; padding: 16px; border-radius: 12px;
+  font-size: 12px; text-align: center; z-index: 2000;
+}
+
+/* ---------- Innstillingspanel (i Tweakpane-stil) ---------- */
+.panel {
+  position: fixed;
+  z-index: 2000;
+  top: calc(var(--inset-top) + 14px);
+  right: 14px;
+  width: min(300px, calc(100vw - 28px));
+  max-height: calc(100vh - var(--inset-top) - var(--inset-bottom) - 28px);
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: 10px 12px 14px;
+  border-radius: 8px;
+  background: rgba(40, 41, 46, 0.92);
+  color: #bbbcc4;
+  font-size: 11px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  user-select: auto;
+}
+.panel[hidden] { display: none; }
+.panel__title {
+  display: flex; justify-content: space-between; align-items: center;
+  color: #fff; font-size: 12px; margin-bottom: 8px;
+}
+.panel__title button { font-size: 14px; padding: 2px 6px; }
+.folder {
+  margin: 12px 0 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: #fff;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+.field { display: block; margin: 6px 0; }
+.field span { float: right; color: #fff; }
+.field input[type=range] { width: 100%; accent-color: #9aa0ff; margin-top: 2px; }
+.field select {
+  width: 100%; margin-top: 3px; padding: 5px 6px;
+  background: #37383e; color: #fff; border: 0; border-radius: 4px;
+  font: inherit;
+}
+.check { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.meter { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+.meter i { flex: 1; height: 8px; background: #37383e; border-radius: 4px; overflow: hidden; }
+.meter b { display: block; height: 100%; width: 0; background: #9aa0ff; }
+.meter { justify-content: space-between; }
+.meter i { max-width: 170px; }
+.fps { margin: 6px 0; }
+.switch { display: block; margin-top: 8px; color: #fff; }

@@ -1,0 +1,247 @@
+/* =========================================================
+   Stil 2 – WebGL-glass
+   Glasset tegnes av shaderen i app.js. CSS-en her styrer bare
+   plassering av knapper/ikoner og den usynlige layouten.
+   ========================================================= */
+:root {
+  --ui: #ffffff;           /* farge på ikoner/tekst i glasset */
+  --ui-soft: rgba(255, 255, 255, 0.7);
+  --ui-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  --lg-red: #fb4268;
+
+  /* Settes fra Android-koden (status- og navigasjonslinje) */
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+}
+body.tone-light { --ui: #2a2b24; --ui-soft: rgba(0, 0, 0, 0.55); --ui-shadow: 0 0 3px rgba(255, 255, 255, 0.5); }
+body.tone-dark  { --ui: #f2f2f7; --ui-soft: rgba(255, 255, 255, 0.65); --ui-shadow: none; }
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body { margin: 0; background: #0d0d12; }
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #fff;
+  overscroll-behavior-y: none;
+}
+
+button { font: inherit; border: 0; padding: 0; background: none; color: inherit; }
+
+/* WebGL-lerretet ligger fast bak alt */
+#gl {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+}
+.nogl {
+  position: fixed; inset: 40% 20px auto; z-index: 50;
+  text-align: center; background: #222; padding: 20px; border-radius: 20px;
+}
+
+/* ---------- Glass-elementer (bare form + innhold, ingen bakgrunn) ---------- */
+.glass {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--ui);
+  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 2.2);
+}
+.glass svg { fill: var(--ui); filter: drop-shadow(var(--ui-shadow)); }
+.glass:active { transform: scale(0.96); }
+
+/* ---------- Toppbar ---------- */
+.topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 10;
+  display: flex;
+  gap: 10px;
+  padding: calc(var(--inset-top) + 10px) 14px 0;
+}
+.topbar__search { flex: 1 1 auto; height: 48px; padding: 0 18px; gap: 10px; }
+.topbar__search:active { transform: none; }
+.topbar__search svg { flex: none; }
+.search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ui);
+  text-shadow: var(--ui-shadow);
+}
+.search-input::placeholder { color: var(--ui-soft); }
+
+.topbar__btn { width: 48px; height: 48px; flex: none; justify-content: center; }
+
+/* ---------- Innstillinger ---------- */
+.settings {
+  position: fixed;
+  z-index: 11;
+  top: calc(var(--inset-top) + 68px);
+  right: 14px;
+  width: min(310px, calc(100vw - 28px));
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 18px 20px;
+  text-shadow: var(--ui-shadow);
+}
+.settings:active { transform: none; }
+.settings[hidden] { display: none; }
+.settings h3 { margin: 0; font-size: 16px; }
+.toggle, .row, .slider { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.row { justify-content: space-between; }
+.row select {
+  font: inherit; font-size: 14px;
+  background: rgba(0, 0, 0, 0.35); color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 10px; padding: 4px 8px;
+}
+.slider { flex-wrap: wrap; }
+.slider input { width: 100%; }
+.fps { margin: 0; font-size: 13px; opacity: 0.85; }
+
+/* ---------- Flytende boble ---------- */
+.bubble {
+  position: fixed;
+  z-index: 9;
+  width: 150px; height: 150px;
+  left: calc(50vw - 75px); top: calc(50vh - 75px);
+  touch-action: none;
+}
+.bubble[hidden] { display: none; }
+
+/* ---------- Bunnbar ---------- */
+.bottombar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 12px calc(var(--inset-bottom) + 12px);
+  pointer-events: none;
+}
+.bottombar > * { pointer-events: auto; }
+.bottombar__row { display: flex; gap: 10px; align-items: stretch; }
+
+.player-wrap { padding: 10px 22px 10px 10px; }
+.player-wrap:active { transform: none; }
+.player-wrap.is-hidden { display: none; }
+.player { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.player__thumb { display: flex; align-items: center; }
+.player__img {
+  width: 3.4rem; height: 3.4rem;
+  object-fit: cover;
+  border-radius: 2.2rem;
+  margin-right: 0.85rem;
+}
+.player__legend { text-shadow: var(--ui-shadow); }
+.player__legend__title, .player__legend__sub-title { margin: 0; font-size: 1rem; }
+.player__legend__sub-title { opacity: 0.7; }
+.player__controls { display: flex; align-items: center; gap: 1.6rem; }
+
+.nav { flex: 1 1 auto; min-height: 68px; padding: 8px 10px; justify-content: space-between; }
+.nav:active { transform: none; }
+
+.glass-item {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  text-shadow: var(--ui-shadow);
+  transition: color 0.3s ease, background-color 0.3s ease;
+  cursor: pointer;
+  padding: 6px 4px;
+  border-radius: 3rem;
+}
+.glass-item svg {
+  height: 24px; width: auto;
+  margin-bottom: 3px;
+  transition: transform 0.25s ease-out, fill 0.3s ease;
+}
+.glass-item:active svg { transform: scale(0.9); }
+.glass-item--active { background: rgba(0, 0, 0, 0.25); color: var(--lg-red); text-shadow: none; }
+.glass-item--active svg { fill: var(--lg-red); filter: none; }
+
+.round-btn { width: 68px; flex: none; justify-content: center; }
+
+/* =========================================================
+   Usynlig layout for innholdet. Det som faktisk vises,
+   tegnes i WebGL ut fra disse størrelsene og fargene.
+   ========================================================= */
+.feed {
+  opacity: 0;
+  padding: calc(var(--inset-top) + 74px) 0 calc(var(--inset-bottom) + 190px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hero {
+  min-height: 70vh;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  padding: 24px;
+}
+.hero h1 { font-size: 3rem; margin: 0; color: #fff; text-shadow: 0 2px 20px rgba(0,0,0,.35); }
+.hero p { margin: 6px 0 0; color: rgba(255,255,255,.9); }
+
+.tile {
+  height: 300px;
+  margin: 0 14px;
+  border-radius: 28px;
+  display: flex; align-items: flex-end;
+  padding: 18px;
+}
+.tile span {
+  font-weight: 700;
+  color: #fff;
+  background: rgba(0,0,0,.45);
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-size: 14px;
+}
+.tile--light span { color: #000; background: rgba(0,0,0,.08); }
+
+.grid {
+  margin: 0 14px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.g { aspect-ratio: 1; border-radius: 18px; }
+.g1 { background: #ff3b6b; } .g2 { background: #ff9f0a; } .g3 { background: #ffd60a; }
+.g4 { background: #30d158; } .g5 { background: #64d2ff; } .g6 { background: #0a84ff; }
+.g7 { background: #5e5ce6; } .g8 { background: #bf5af2; } .g9 { background: #f2f2f7; }
+
+.text-block {
+  margin: 0 14px;
+  padding: 22px;
+  border-radius: 28px;
+  background: #fffbea;
+  color: #222;
+  line-height: 1.55;
+}
+.text-block h2 { margin-top: 0; }
+
+.pills { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px; }
+.pills span {
+  color: #fff;
+  padding: 14px 20px;
+  border-radius: 99px;
+  font-weight: 700;
+  text-shadow: 0 1px 3px rgba(0,0,0,.5);
+}
+
+.end { text-align: center; padding: 40px 0; font-size: 1.4rem; color: rgba(255,255,255,.7); }
+
+.switch { color: var(--ui); font-size: 14px; font-weight: 600; text-decoration: underline; }
