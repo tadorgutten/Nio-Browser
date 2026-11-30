@@ -129,6 +129,7 @@
     menuOpen = true;
     menuPop.style.bottom = window.innerHeight - $('bar').getBoundingClientRect().top + 8 + 'px';
     $('bookmarkLabel').textContent = isBookmarked(state.url) ? 'Fjern bokmerke' : 'Legg til bokmerke';
+    $('adblockSwitch').classList.toggle('is-on', !!Native.getAdblock());
     menuPop.hidden = false; scrim.hidden = false;
     requestAnimationFrame(() => { menuPop.classList.add('is-open'); scrim.classList.add('is-open'); });
     trackRegions(220);
@@ -146,8 +147,11 @@
     item.addEventListener('click', () => {
       const act = item.dataset.act;
       closeMenu();
-      if (act === 'newTab') Native.newTab();
-      if (act === 'reload') Native.reload();
+      if (act === 'home') Native.home();
+      if (act === 'bookmarks') openPageById('bookmarksPage');
+      if (act === 'history') openPageById('historyPage');
+      if (act === 'downloads') openPageById('downloadsPage');
+      if (act === 'adblock') { const on = !Native.getAdblock(); Native.setAdblock(on); toast(on ? 'Annonseblokkering er på' : 'Annonseblokkering er av'); }
       if (act === 'share') Native.share();
       if (act === 'bookmark') toggleCurrentBookmark();
       if (act === 'settings') openPageById('settingsPage');
@@ -157,6 +161,8 @@
   // ---------- Helsider ----------
   let openPage = null;
   function openPageById(id) {
+    // Fra hjemmesiden: baren glir over i menyen nederst på siden
+    const fromBar = state.isHome && !openPage ? $('bar').getBoundingClientRect() : null;
     closeMenu();
     setCompact(false);
     document.querySelectorAll('[data-page]').forEach((p) => {
@@ -165,10 +171,13 @@
     const p = $(id);
     openPage = id;
     if (id === 'bookmarksPage') renderBookmarks();
+    if (lists[id]) lists[id].open();
     body.classList.toggle('searching', id === 'searchPage');
     body.classList.toggle('tabs-open', id === 'tabsPage');
     body.classList.add('page-open');
+    if (fromBar && pillOf(id)) instantBar();
     p.hidden = false;
+    if (fromBar && pillOf(id)) morphBg(pillOf(id), fromBar, 380);
     requestAnimationFrame(() => requestAnimationFrame(() => p.classList.add('is-open')));
     trackRegions(250);
   }
@@ -178,10 +187,16 @@
     if (openPage === 'searchPage') $('searchInput').blur();
     if (openPage === 'tabsPage') resetTabsPage();
     if (openPage === 'bookmarksPage') resetBookmarksPage();
+    if (lists[openPage]) lists[openPage].reset();
+    // Tilbake til hjemmesiden: menyen nederst glir over i baren
+    const pill = state.isHome ? pillOf(openPage) : null;
+    const fromPill = pill ? pill.getBoundingClientRect() : null;
+    if (fromPill) { instantBar(); p.classList.add('no-anim-foot'); }
     p.classList.remove('is-open');
     openPage = null;
     body.classList.remove('searching', 'tabs-open', 'page-open');
-    setTimeout(() => { if (!openPage) { p.hidden = true; reportRegions(); } }, 300);
+    if (fromPill) morphBg($('bar'), fromPill, 380);
+    setTimeout(() => { p.classList.remove('no-anim-foot'); if (!openPage) { p.hidden = true; reportRegions(); } }, 300);
     trackRegions(250);
   }
   function togglePage(id) { if (openPage === id) closePage(); else openPageById(id); }
@@ -190,6 +205,7 @@
   window.__closeSheets = function () {
     if (openPage === 'tabsPage' && (tabsMenuOpen || confirmOpen || selecting)) { closeTabsOverlays(); exitSelect(); return true; }
     if (openPage === 'bookmarksPage') { bmBack(); return true; }
+    if (lists[openPage]) { lists[openPage].back(); return true; }
     const was = !!(openPage || menuOpen); closeAll(); return was;
   };
 
@@ -687,8 +703,11 @@
   // ----- Menyen (⋮) og sortering -----
   function placePop(pop, btn) {
     const r = btn.getBoundingClientRect();
-    pop.style.left = Math.max(12, r.left - 6) + 'px';
-    pop.style.right = 'auto';
+    // Knapp til høyre: menyen åpnes mot venstre fra høyre kant
+    const right = r.left + r.width / 2 > window.innerWidth / 2;
+    pop.style.left = right ? 'auto' : Math.max(12, r.left - 6) + 'px';
+    pop.style.right = right ? Math.max(12, window.innerWidth - r.right - 6) + 'px' : 'auto';
+    pop.style.transformOrigin = right ? '88% 100%' : '12% 100%';
     pop.style.bottom = window.innerHeight - r.top + 14 + 'px';
   }
   function showPop(pop) { pop.hidden = false; requestAnimationFrame(() => pop.classList.add('is-open')); }
@@ -889,6 +908,247 @@
     bmFolder = null;
   }
   window.__openBookmarks = () => openPageById('bookmarksPage');
+
+  // ---------- Lister: Logg og Nedlastinger (samme oppsett som bokmerker) ----------
+  const SVG = {
+    back: '<svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>',
+    dots: '<svg viewBox="0 0 24 24" class="dots"><circle cx="12" cy="5.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.5" r="1.6"/></svg>',
+    del: '<svg viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13h9l1-13M10.5 10v6M13.5 10v6"/></svg>',
+  };
+  const lists = {};
+  const dayLabel = (t) => {
+    const d = new Date(t), now = new Date();
+    const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((start(now) - start(d)) / 86400000);
+    if (diff === 0) return 'I dag';
+    if (diff === 1) return 'I går';
+    return d.toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  };
+  const clock = (t) => new Date(t).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
+
+  function makeListPage(cfg) {
+    const p = document.createElement('section');
+    p.className = 'page page--light page--bm page--list';
+    p.id = cfg.id;
+    p.dataset.page = '';
+    p.hidden = true;
+    p.innerHTML =
+      '<header class="tabs-head lp-head"><button class="icon-plain lp-back" aria-label="Tilbake">' + SVG.back + '</button><h1></h1></header>' +
+      '<header class="tabs-head tabs-head--select lp-selhead" hidden><button class="selall lp-all"><span class="check"></span><small>Alle</small></button>' +
+      '<h1 class="lp-count">0 ble valgt</h1><button class="text-btn lp-cancel">Avbryt</button></header>' +
+      '<div class="lg tab-search lp-search" hidden>' + SVG.search + '<input class="lp-filter" type="text" autocomplete="off"></div>' +
+      '<div class="list bmlist lp-list"></div>' +
+      '<div class="tabs-foot lp-foot"><nav class="lg tabs-pill">' +
+      '<button class="btn lp-searchbtn" aria-label="Søk">' + SVG.search + '</button>' +
+      '<button class="btn lp-more" aria-label="Mer">' + SVG.dots + '</button></nav></div>' +
+      '<nav class="lg select-bar select-bar--wide lp-actions" hidden><button class="sel-act lp-del">' + SVG.del + '<span>Slett</span></button></nav>' +
+      '<div class="lg pop pop--foot lp-menu" hidden></div>';
+    p.querySelector('h1').textContent = cfg.title;
+    p.querySelector('.lp-filter').placeholder = cfg.placeholder;
+    cfg.menu.forEach(([act, label]) => {
+      const b = document.createElement('button');
+      b.className = 'pop__item'; b.dataset.act = act; b.textContent = label;
+      p.querySelector('.lp-menu').appendChild(b);
+    });
+    $('bookmarksPage').after(p);
+    p.querySelectorAll('.lg').forEach(glassify);
+    const q = (c) => p.querySelector(c);
+
+    let items = [], filter = '', selecting = false;
+    const sel = new Set();
+    let timer = 0;
+
+    function visible() {
+      const f = filter.toLowerCase();
+      return f ? items.filter((x) => cfg.text(x).toLowerCase().includes(f)) : items;
+    }
+    function render() {
+      const list = q('.lp-list');
+      list.textContent = '';
+      const vis = visible();
+      if (!vis.length) {
+        const e = document.createElement('div');
+        e.className = 'group empty';
+        e.textContent = filter ? 'Ingen treff' : cfg.empty;
+        list.appendChild(e);
+      }
+      let group = null, label = '';
+      vis.forEach((x) => {
+        const l = dayLabel(x.t);
+        if (l !== label) {
+          label = l;
+          const h = document.createElement('div'); h.className = 'group-label'; h.textContent = l;
+          group = document.createElement('div'); group.className = 'group';
+          list.append(h, group);
+        }
+        const row = document.createElement('button');
+        row.className = 'bmrow bmrow--two' + (sel.has(String(x.id)) ? ' is-checked' : '');
+        const check = document.createElement('span'); check.className = 'check';
+        const text = document.createElement('span'); text.className = 'bmrow__text';
+        const t1 = document.createElement('span'); t1.className = 'bmrow__title'; t1.textContent = cfg.line1(x);
+        const t2 = document.createElement('span'); t2.className = 'bmrow__sub'; t2.textContent = cfg.line2(x);
+        text.append(t1, t2);
+        const meta = document.createElement('span'); meta.className = 'bmrow__meta'; meta.textContent = cfg.meta(x);
+        row.append(check, cfg.icon(x), text, meta);
+        onPress(row, () => {
+          if (selecting) { toggle(String(x.id)); return; }
+          cfg.open(x);
+        }, () => { if (!selecting) enterSelect(); sel.add(String(x.id)); render(); });
+        group.appendChild(row);
+      });
+      if (selecting) updateSel();
+    }
+    function load() { items = cfg.load(); render(); }
+    function toggle(id) { if (sel.has(id)) sel.delete(id); else sel.add(id); render(); }
+    function enterSelect() {
+      hidePop(q('.lp-menu'));
+      selecting = true; sel.clear();
+      p.classList.add('is-selecting');
+      q('.lp-head').hidden = true; q('.lp-selhead').hidden = false;
+      render();
+    }
+    function exitSelect() {
+      if (!selecting) return;
+      selecting = false; sel.clear();
+      p.classList.remove('is-selecting');
+      q('.lp-head').hidden = false; q('.lp-selhead').hidden = true;
+      const bar = q('.lp-actions');
+      bar.classList.remove('is-open'); setTimeout(() => { if (!selecting) bar.hidden = true; }, 250);
+      render();
+    }
+    function updateSel() {
+      q('.lp-count').textContent = sel.size + ' ble valgt';
+      const ids = visible().map((x) => String(x.id));
+      q('.lp-all .check').classList.toggle('is-checked', ids.length > 0 && ids.every((id) => sel.has(id)));
+      const bar = q('.lp-actions');
+      if (!sel.size) { bar.classList.remove('is-open'); setTimeout(() => { if (!sel.size) bar.hidden = true; }, 250); return; }
+      bar.hidden = false;
+      requestAnimationFrame(() => bar.classList.add('is-open'));
+    }
+    q('.lp-cancel').addEventListener('click', exitSelect);
+    q('.lp-all').addEventListener('click', () => {
+      const ids = visible().map((x) => String(x.id));
+      if (ids.length && ids.every((id) => sel.has(id))) sel.clear(); else ids.forEach((id) => sel.add(id));
+      render();
+    });
+    q('.lp-del').addEventListener('click', () => {
+      const chosen = items.filter((x) => sel.has(String(x.id)));
+      if (!chosen.length) return;
+      ask(cfg.askDelete(chosen), 'Slett', () => {
+        cfg.remove(chosen);
+        exitSelect();
+        load();
+        toast(chosen.length === 1 ? 'Slettet' : chosen.length + ' elementer slettet');
+      });
+    });
+    const menu = q('.lp-menu');
+    const menuOpen = () => menu.classList.contains('is-open');
+    q('.lp-more').addEventListener('click', () => {
+      if (menuOpen()) { hidePop(menu); return; }
+      placePop(menu, q('.lp-more'));
+      showPop(menu);
+    });
+    q('.lp-list').addEventListener('pointerdown', () => { if (menuOpen()) hidePop(menu); });
+    menu.querySelectorAll('.pop__item').forEach((b) => b.addEventListener('click', () => {
+      hidePop(menu);
+      if (b.dataset.act === 'select') { if (items.length) enterSelect(); else toast(cfg.empty); }
+      else cfg.menuAct(b.dataset.act, load);
+    }));
+    q('.lp-searchbtn').addEventListener('click', () => {
+      const s = q('.lp-search');
+      s.hidden = !s.hidden;
+      if (!s.hidden) setTimeout(() => { q('.lp-filter').focus(); Native.showKeyboard(); }, 50);
+      else { filter = ''; q('.lp-filter').value = ''; render(); }
+    });
+    q('.lp-filter').addEventListener('input', (e) => { filter = e.target.value.trim(); render(); });
+    q('.lp-back').addEventListener('click', () => back());
+
+    function back() {
+      if (dialogOpen()) { closeDialogs(); return; }
+      if (menuOpen()) { hidePop(menu); return; }
+      if (selecting) { exitSelect(); return; }
+      if (!q('.lp-search').hidden) { q('.lp-searchbtn').click(); return; }
+      closePage();
+    }
+    function reset() {
+      clearInterval(timer); timer = 0;
+      closeDialogs(); hidePop(menu); exitSelect();
+      filter = ''; q('.lp-filter').value = ''; q('.lp-search').hidden = true;
+    }
+    function open() {
+      load();
+      clearInterval(timer);
+      // Nedlastinger som pågår: oppdater listen hvert sekund
+      if (cfg.live) timer = setInterval(() => { if (openPage === cfg.id && !selecting && items.some((x) => x.status === 'running')) load(); }, 1000);
+    }
+    lists[cfg.id] = { open, back, reset };
+  }
+
+  // ----- Logg -----
+  const parse = (s, d) => { try { return JSON.parse(s) || d; } catch (e) { return d; } };
+  makeListPage({
+    id: 'historyPage', title: 'Logg', placeholder: 'Søk i logg', empty: 'Loggen er tom',
+    menu: [['select', 'Slett'], ['clear', 'Tøm logg']],
+    load: () => parse(Native.getHistory(), []),
+    text: (x) => (x.title || '') + ' ' + (x.url || ''),
+    line1: (x) => x.title || hostOf(x.url) || x.url,
+    line2: (x) => hostOf(x.url),
+    meta: (x) => clock(x.t),
+    icon: (x) => iconEl({ title: x.title, url: x.url }),
+    open: (x) => { closePage(); Native.openUrl(x.url); },
+    askDelete: (c) => c.length === 1 ? 'Vil du slette «' + (c[0].title || hostOf(c[0].url)) + '» fra loggen?' : 'Vil du slette ' + c.length + ' elementer fra loggen?',
+    remove: (c) => {
+      const gone = new Set(c.map((x) => x.id));
+      Native.saveHistory(JSON.stringify(parse(Native.getHistory(), []).filter((x) => !gone.has(x.id))));
+    },
+    menuAct: (act, reload) => {
+      if (act === 'clear') ask('Vil du tømme hele loggen?', 'Tøm', () => { Native.saveHistory('[]'); reload(); toast('Loggen er tømt'); });
+    },
+  });
+
+  // ----- Nedlastinger -----
+  const fileSize = (b) => b < 0 ? '' : b < 1024 * 1024 ? (b / 1024).toFixed(1).replace('.', ',') + 'KB' : (b / 1048576).toFixed(1).replace('.', ',') + 'MB';
+  const extColors = { pdf: '#e0463c', apk: '#3ddc84', jpg: '#f0a030', jpeg: '#f0a030', png: '#f0a030', webp: '#f0a030', gif: '#f0a030',
+    mp4: '#7c5cf0', webm: '#7c5cf0', mov: '#7c5cf0', mp3: '#e0508c', zip: '#8d6e63', doc: '#2b6fe0', docx: '#2b6fe0', xls: '#1f9d55', xlsx: '#1f9d55' };
+  makeListPage({
+    id: 'downloadsPage', title: 'Nedlastinger', placeholder: 'Søk i nedlastinger', empty: 'Ingen nedlastinger ennå',
+    menu: [['select', 'Slett filer']], live: true,
+    load: () => parse(Native.getDownloads(), []),
+    text: (x) => (x.name || '') + ' ' + (x.host || ''),
+    line1: (x) => x.name,
+    line2: (x) => x.status === 'running' ? 'Laster ned ' + (x.size > 0 ? Math.round(x.got / x.size * 100) + ' %' : '…')
+      : x.status === 'failed' ? 'Nedlastingen feilet' : (x.host || ''),
+    meta: (x) => x.status === 'done' ? fileSize(x.size) : '',
+    icon: (x) => {
+      const ext = ((x.name || '').split('.').pop() || '').toLowerCase();
+      const ic = document.createElement('span');
+      ic.className = 'bmrow__icon is-letter is-ext';
+      ic.style.background = extColors[ext] || '#8e8e93';
+      ic.textContent = ext.slice(0, 4).toUpperCase() || 'FIL';
+      return ic;
+    },
+    open: (x) => { if (x.status === 'done') Native.openDownload(String(x.id)); else toast(x.status === 'failed' ? 'Nedlastingen feilet' : 'Laster fortsatt ned'); },
+    askDelete: (c) => c.length === 1 ? 'Vil du slette «' + c[0].name + '»? Filen slettes fra telefonen.' : 'Vil du slette ' + c.length + ' filer? De slettes fra telefonen.',
+    remove: (c) => Native.deleteDownloads(JSON.stringify(c.map((x) => x.id))),
+    menuAct: () => {},
+  });
+
+  // ----- Overgang mellom hjemmebaren og menyen nederst på sidene -----
+  // Bakgrunnen glir fra den ene formen til den andre, knappene tones inn.
+  function morphBg(el, from, ms) {
+    if (!el || !from || !from.width) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const dx = from.left + from.width / 2 - (r.left + r.width / 2), dy = from.top + from.height / 2 - (r.top + r.height / 2);
+    const tf = `translate(${dx}px, ${dy}px) scale(${from.width / r.width}, ${from.height / r.height})`;
+    el.querySelectorAll(':scope > .lg__tint, :scope > .lg__shine').forEach((l) =>
+      l.animate([{ transform: tf }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(0.25, 1, 0.4, 1)' }));
+    const c = el.querySelector(':scope > .lg__content');
+    if (c) c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], { duration: ms });
+  }
+  const pillOf = (id) => id && $(id) && $(id).querySelector('.tabs-foot .tabs-pill');
+  function instantBar() { body.classList.add('bar-instant'); setTimeout(() => body.classList.remove('bar-instant'), 80); }
 
   // ---------- Toast ----------
   let toastTimer = 0;

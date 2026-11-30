@@ -62,7 +62,8 @@ public class MainActivity extends Activity {
     private String glassJs = "";                 // web/inject/glass.js
     private JSONArray glassRects = new JSONArray(); // glassflatene fra baren (CSS-px)
     private int glassAnim = 0;
-    private String pendingUpdateName = null;                      // ms: glasset animerer seg selv til nye mål (én gang)
+    private String pendingUpdateName = null;
+    private Library lib;                      // ms: glasset animerer seg selv til nye mål (én gang)
     private int uiWidthCss = 0;
     private SharedPreferences settings;
     private UpdateManager updater;
@@ -119,6 +120,7 @@ public class MainActivity extends Activity {
 
         settings = getSharedPreferences("settings", Context.MODE_PRIVATE);
         glassJs = readAsset("inject/glass.js");
+        lib = new Library(this, prefs());
 
         ui = new OverlayWebView(this);
         setupUi(ui);
@@ -265,6 +267,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void reload() { runOnUiThread(() -> { WebView w = web(); if (w != null) w.reload(); }); }
         @JavascriptInterface public void stop() { runOnUiThread(() -> { WebView w = web(); if (w != null) w.stopLoading(); }); }
         @JavascriptInterface public String getBookmarks() { return bookmarksJson(); }
+        @JavascriptInterface public String getHistory() { return lib.getHistory(); }
+        @JavascriptInterface public void saveHistory(String json) { lib.saveHistory(json); }
+        @JavascriptInterface public String getDownloads() { return lib.getDownloads(); }
+        @JavascriptInterface public void openDownload(String id) { runOnUiThread(() -> { if (!lib.openDownload(Long.parseLong(id))) toastUi("Kan ikke åpne filen"); }); }
+        @JavascriptInterface public void deleteDownloads(String json) { lib.deleteDownloads(json); }
+        @JavascriptInterface public boolean getAdblock() { return lib.adblockOn(); }
+        @JavascriptInterface public void setAdblock(boolean on) { lib.setAdblock(on); runOnUiThread(() -> { WebView w = web(); if (w != null && !isHomeUrl(w.getUrl())) w.reload(); }); }
         @JavascriptInterface public void saveBookmarks(String json) { runOnUiThread(() -> MainActivity.this.saveBookmarks(json)); }
         @JavascriptInterface public void shareText(String text) { runOnUiThread(() -> MainActivity.this.shareText(text)); }
         @JavascriptInterface public void newTab() { runOnUiThread(() -> MainActivity.this.newTab(HOME)); }
@@ -543,7 +552,7 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
-                if (!HOME_HOST.equals(u.getHost())) return null;
+                if (!HOME_HOST.equals(u.getHost())) return lib.block(u, request.isForMainFrame());
                 String path = u.getPath() == null ? "/" : u.getPath();
                 if (path.equals("/bookmarks.json")) {
                     return new WebResourceResponse("application/json", "utf-8",
@@ -588,6 +597,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                if (!isHomeUrl(url)) lib.addHistory(url, view.getTitle());
                 if (view == web()) { applyInsets(); pushState(); }
                 pushGlass(view);
             }
@@ -605,6 +615,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedTitle(WebView view, String title) {
+                lib.updateHistoryTitle(view.getUrl(), title);
                 pushState();
             }
 
@@ -615,7 +626,11 @@ public class MainActivity extends Activity {
             }
         });
 
-        w.setDownloadListener((url, ua, cd, mime, len) -> openExternal(url, w));
+        w.setDownloadListener((url, ua, cd, mime, len) -> {
+            String name = lib.download(url, ua, cd, mime);
+            if (name != null) toastUi("Laster ned " + name);
+            else openExternal(url, w);
+        });
         return w;
     }
 

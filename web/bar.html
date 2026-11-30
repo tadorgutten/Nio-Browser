@@ -137,11 +137,11 @@
 
     <div class="list bmlist" id="bookmarkList"></div>
 
-    <!-- Bunn: meny til venstre, søk til høyre -->
+    <!-- Bunn: søk til venstre, meny til høyre -->
     <div class="tabs-foot" id="bmFoot">
       <nav class="lg tabs-pill">
-        <button class="btn" id="bmMoreBtn" aria-label="Mer"><svg viewBox="0 0 24 24" class="dots"><circle cx="12" cy="5.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.5" r="1.6"/></svg></button>
         <button class="btn" id="bmSearchBtn" aria-label="Søk i bokmerker"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg></button>
+        <button class="btn" id="bmMoreBtn" aria-label="Mer"><svg viewBox="0 0 24 24" class="dots"><circle cx="12" cy="5.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.5" r="1.6"/></svg></button>
       </nav>
     </div>
 
@@ -205,11 +205,15 @@
 
   <!-- ===== Meny (tre prikker): liten meny til høyre over baren ===== -->
   <div class="lg pop pop--bar" id="menuPop" hidden>
-    <button class="pop__item" data-act="newTab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ny fane</button>
-    <button class="pop__item" data-act="reload"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Last inn på nytt</button>
-    <button class="pop__item not-home" data-act="bookmark"><svg viewBox="0 0 24 24"><path d="M7.5 4h9A1.5 1.5 0 0 1 18 5.5V20l-6-4-6 4V5.5A1.5 1.5 0 0 1 7.5 4z"/></svg><span id="bookmarkLabel">Legg til bokmerke</span></button>
+    <button class="pop__item" data-act="home"><svg viewBox="0 0 24 24"><path d="M4.5 10.2L12 4l7.5 6.2V19a1.5 1.5 0 0 1-1.5 1.5h-3.5V15a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1v5.5H6A1.5 1.5 0 0 1 4.5 19z"/></svg>Hjem</button>
+    <button class="pop__item" data-act="bookmarks"><svg viewBox="0 0 24 24"><path d="M7.5 4h9A1.5 1.5 0 0 1 18 5.5V20l-6-4-6 4V5.5A1.5 1.5 0 0 1 7.5 4z"/></svg>Bokmerker</button>
+    <button class="pop__item" data-act="history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Logg</button>
+    <button class="pop__item" data-act="downloads"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg>Nedlastinger</button>
     <button class="pop__item" data-act="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>Innstillinger</button>
-    <button class="pop__item" data-act="share"><svg viewBox="0 0 24 24"><path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"/></svg>Del siden</button>
+    <button class="pop__item" data-act="adblock"><svg viewBox="0 0 24 24"><path d="M12 3.5l7 2.6v5.4c0 4.4-3 7.8-7 9-4-1.2-7-4.6-7-9V6.1z"/><path d="M8.5 12l2.4 2.4 4.6-4.8"/></svg><span class="pop__grow">Annonseblokk</span><span class="switch" id="adblockSwitch"></span></button>
+    <div class="pop__sep not-home"></div>
+    <button class="pop__item not-home" data-act="bookmark"><svg viewBox="0 0 24 24"><path d="M12 8v8M8 12h8"/><path d="M7.5 4h9A1.5 1.5 0 0 1 18 5.5V20l-6-4-6 4V5.5A1.5 1.5 0 0 1 7.5 4z"/></svg><span id="bookmarkLabel">Legg til bokmerke</span></button>
+    <button class="pop__item not-home" data-act="share"><svg viewBox="0 0 24 24"><path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"/></svg>Del siden</button>
   </div>
 
   <!-- ===== Bunnbaren ===== -->
