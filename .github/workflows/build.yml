@@ -21,8 +21,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
       - name: Hent signeringsnøkkelen
         run: echo "${{ secrets.NIO_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/nio-release.jks"
 
@@ -33,6 +31,8 @@ jobs:
           NIO_KEY_ALIAS: nio
           NIO_KEY_PASSWORD: ${{ secrets.NIO_KEYSTORE_PASSWORD }}
         run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk NioBrowser.apk
