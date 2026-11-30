@@ -483,16 +483,15 @@ body.confirming .tabs-foot { opacity: 0; transform: translateY(30px); pointer-ev
    ========================================================= */
 .bar { transition: width 0.45s var(--ease-soft), border-radius 0.45s var(--ease-soft), bottom 0.45s var(--ease-soft),
   opacity 0.25s ease, transform 0.35s var(--ease-soft); }
+/* Flytende som ellers, men hvit og litt gjennomsiktig med blur (ingen forvrengning) */
 body.is-home .bar {
-  --lg-radius: 0px; --tint: #fff; --tint-k: 1; --shine-a: transparent; --shine-b: transparent;
+  --tint: #fff; --tint-k: 0.62; --shine-a: rgba(255, 255, 255, 0.5); --shine-b: rgba(255, 255, 255, 0.3);
   --fg: #1c1c1e; --fg-soft: rgba(28, 28, 30, 0.5); --icon-shadow: none; --press: rgba(0, 0, 0, 0.06);
-  width: 100vw; bottom: 0;
-  box-shadow: 0 -0.5px 0 rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 18px rgba(90, 60, 120, 0.12);
 }
-body.is-home .bar > .lg__content { padding-bottom: calc(var(--inset-bottom) + 4px); }
 .pop { color: var(--fg); }
 body.is-home #menuPop {
-  --tint: #fff; --tint-k: 1; --shine-a: transparent; --shine-b: transparent;
+  --tint: #fff; --tint-k: 0.72; --shine-a: rgba(255, 255, 255, 0.5); --shine-b: rgba(255, 255, 255, 0.3);
   --fg: #1c1c1e; --press: rgba(0, 0, 0, 0.06); --icon-shadow: none;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
 }
@@ -506,7 +505,7 @@ body.is-home .not-home { display: none; }
   --fg: #111114; --fg-soft: rgba(17, 17, 20, 0.5); --icon-shadow: none; --press: rgba(0, 0, 0, 0.06);
   --card: #fff; --tint: #fff; --shine-a: transparent; --shine-b: transparent;
   --lg-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-  --page-tint: rgba(241, 241, 245, 0.84); --page-top: rgba(241, 241, 245, 0.92);
+  --page-tint: rgba(241, 241, 245, 0.55); --page-top: rgba(241, 241, 245, 0.8);
   color: var(--fg);
 }
 .page--light .lg { --tint-k: 1; }

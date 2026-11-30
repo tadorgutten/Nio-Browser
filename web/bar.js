@@ -931,8 +931,10 @@
       hit = [full()];
     } else {
       const bar = rectOf($('bar'));
-      blur = state.isHome ? [] : [bar]; hit = [bar];
-      if (menuOpen) { if (!state.isHome) blur.push(rectOf(menuPop)); hit = [full()]; }
+      // Hjemmesiden: hvit bar med bare blur (r[6] = ingen forvrengning)
+      const soft = (r) => (state.isHome ? r.concat([14, 1]) : r);
+      blur = [soft(bar)]; hit = [bar];
+      if (menuOpen) { blur.push(soft(rectOf(menuPop))); hit = [full()]; }
       if (!upd.hidden) { blur.push(rectOf(upd)); hit.push(rectOf(upd)); }
     }
     const json = JSON.stringify({ hit, blur, vw: window.innerWidth, sheet: !!(openPage || menuOpen) });
