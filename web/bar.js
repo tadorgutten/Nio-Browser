@@ -41,9 +41,13 @@
     } catch (e) { return url; }
   }
 
+  let media = [];
   window.__state = function (s) {
     const wasHome = state.isHome;
     state = Object.assign(state, s);
+    // Forhåndsbilder og ikoner kommer bare når de har endret seg
+    if (s.media) media = s.media;
+    state.tabs.forEach((t, i) => { const m = media[i] || {}; t.thumb = m.thumb || ''; t.icon = m.icon || ''; });
     $('backBtn').disabled = !state.canBack;
     $('fwdBtn').disabled = !state.canForward;
     $('field').classList.toggle('is-loading', !!state.loading);

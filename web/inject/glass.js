@@ -43,14 +43,8 @@
     css(svg, { position: 'absolute', width: '0', height: '0', overflow: 'hidden' });
     var f = svgEl('filter', { id: FILTER, x: '0%', y: '0%', width: '100%', height: '100%', filterUnits: 'objectBoundingBox' }, svg);
     svgEl('feTurbulence', { type: 'fractalNoise', baseFrequency: '0.01 0.01', numOctaves: '1', seed: '5', result: 'turbulence' }, f);
-    var ct = svgEl('feComponentTransfer', { in: 'turbulence', result: 'mapped' }, f);
-    svgEl('feFuncR', { type: 'gamma', amplitude: '1', exponent: '10', offset: '0.5' }, ct);
-    svgEl('feFuncG', { type: 'gamma', amplitude: '0', exponent: '1', offset: '0' }, ct);
-    svgEl('feFuncB', { type: 'gamma', amplitude: '0', exponent: '1', offset: '0.5' }, ct);
+    // (Lys-effekten fra stil 4 ble aldri brukt i sluttbildet, så den er fjernet – samme utseende, mye mindre arbeid)
     svgEl('feGaussianBlur', { in: 'turbulence', stdDeviation: '3', result: 'softMap' }, f);
-    var sl = svgEl('feSpecularLighting', { in: 'softMap', surfaceScale: '5', specularConstant: '1', specularExponent: '100', 'lighting-color': 'white', result: 'specLight' }, f);
-    svgEl('fePointLight', { x: '-200', y: '-200', z: '300' }, sl);
-    svgEl('feComposite', { in: 'specLight', operator: 'arithmetic', k1: '0', k2: '1', k3: '1', k4: '0', result: 'litImage' }, f);
     svgEl('feDisplacementMap', { id: FILTER + '_map', in: 'SourceGraphic', in2: 'softMap', scale: '150', xChannelSelector: 'R', yChannelSelector: 'G' }, f);
 
     doc.documentElement.appendChild(root);
@@ -71,29 +65,47 @@
     var ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
 
     var map = doc.getElementById(FILTER + '_map');
-    if (map) map.setAttribute('scale', String(c.distortion * k));
+    var sc = String(c.distortion * k);
+    if (map && map.getAttribute('scale') !== sc) map.setAttribute('scale', sc);
 
     var kids = [];
     for (var n = root.firstChild; n; n = n.nextSibling) if (n.nodeName === 'DIV') kids.push(n);
     for (var i = 0; i < c.rects.length; i++) {
       var r = c.rects[i];
       var el = kids[i];
-      if (!el) { el = doc.createElement('div'); root.appendChild(el); }
+      if (!el) {
+        // Faste egenskaper settes én gang; bare posisjon og størrelse endres underveis
+        el = doc.createElement('div');
+        css(el, {
+          position: 'fixed', display: 'block', left: '0', top: '0', margin: '0', padding: '0', border: '0',
+          overflow: 'hidden', isolation: 'isolate', background: 'transparent', 'box-shadow': 'none',
+          opacity: '1', 'pointer-events': 'none', 'will-change': 'transform',
+        });
+        root.appendChild(el);
+      }
       var blur = (r[5] || c.blur) * k;
       var bf = 'blur(' + blur + 'px) saturate(' + c.saturate + '%)';
-      css(el, {
-        position: 'fixed', display: 'block', margin: '0', padding: '0', border: '0',
-        left: (ox + r[0] * k) + 'px', top: (oy + (r[1] - c.offsetY) * k) + 'px',
-        width: (r[2] * k) + 'px', height: (r[3] * k) + 'px',
-        'border-radius': (r[4] * k) + 'px',
-        overflow: 'hidden', isolation: 'isolate', background: 'transparent',
-        'box-shadow': 'none', opacity: '1', transform: 'none',
-        '-webkit-backdrop-filter': bf, 'backdrop-filter': bf,
-        filter: c.distortion > 0 && !r[6] ? 'url(#' + FILTER + ')' : 'none',   // r[6]: bare blur, ingen forvrengning
-        'pointer-events': 'none',
-      });
+      var flt = c.distortion > 0 && !r[6] ? 'url(#' + FILTER + ')' : 'none';   // r[6]: bare blur, ingen forvrengning
+      var w = (r[2] * k) + 'px', h = (r[3] * k) + 'px', rad = (r[4] * k) + 'px';
+      var tr = 'translate3d(' + (ox + r[0] * k) + 'px,' + (oy + (r[1] - c.offsetY) * k) + 'px,0)';
+      // Bare skriv det som faktisk er endret (sparer mye arbeid under animasjoner)
+      var last = el.__nio || (el.__nio = {});
+      if (last.w !== w) { el.style.setProperty('width', w, 'important'); last.w = w; }
+      if (last.h !== h) { el.style.setProperty('height', h, 'important'); last.h = h; }
+      if (last.rad !== rad) { el.style.setProperty('border-radius', rad, 'important'); last.rad = rad; }
+      if (last.tr !== tr) { el.style.setProperty('transform', tr, 'important'); last.tr = tr; }
+      if (last.bf !== bf) { el.style.setProperty('-webkit-backdrop-filter', bf, 'important'); el.style.setProperty('backdrop-filter', bf, 'important'); last.bf = bf; }
+      if (last.flt !== flt) { el.style.setProperty('filter', flt, 'important'); last.flt = flt; }
     }
     for (var j = c.rects.length; j < kids.length; j++) kids[j].remove();
+  };
+  // Raske oppdateringer fra Android uten å sende hele denne filen på nytt.
+  // Svarer 0 hvis glasset er borte (ny side), så Android legger det inn igjen.
+  window.__nioGlassSet = function (c2) {
+    if (!doc.getElementById(ID)) return 0;
+    window.__nioGlassCfg = c2;
+    window.__nioGlassLayout();
+    return 1;
   };
   window.__nioGlassLayout();
 

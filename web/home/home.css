@@ -27,7 +27,6 @@ body { min-height: 100vh; color: var(--text); overflow-x: hidden; background-col
     radial-gradient(70% 34% at 18% 92%, #f4ac80 0%, transparent 72%),
     radial-gradient(60% 30% at 96% 90%, #f5bccd 0%, transparent 70%),
     linear-gradient(175deg, #e4dcf4 0%, #d9c3ef 28%, #e8cbe6 55%, #f3c6b4 82%, #f2b99c 100%);
-  filter: blur(18px) saturate(105%);
 }
 
 /* ---------- Innstillinger-knappen (hvit) ---------- */

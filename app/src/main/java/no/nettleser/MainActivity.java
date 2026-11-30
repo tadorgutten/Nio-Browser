@@ -257,7 +257,7 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
-        @JavascriptInterface public void ready() { runOnUiThread(() -> { uiReady = true; applyInsets(); pushState(); }); }
+        @JavascriptInterface public void ready() { runOnUiThread(() -> { uiReady = true; lastMediaSig = ""; applyInsets(); pushState(); }); }
         @JavascriptInterface public void navigate(String text) { runOnUiThread(() -> load(toUrl(text))); }
         @JavascriptInterface public void openUrl(String url) { runOnUiThread(() -> load(url)); }
         @JavascriptInterface public void back() { runOnUiThread(() -> { WebView w = web(); if (w != null && w.canGoBack()) w.goBack(); }); }
@@ -339,7 +339,10 @@ public class MainActivity extends Activity {
             cfg.put("blur", GLASS_BLUR);
             cfg.put("distortion", GLASS_DISTORTION);
             cfg.put("saturate", GLASS_SATURATE);
-            w.evaluateJavascript(glassJs + "(" + cfg + ");", null);
+            String c = cfg.toString();
+            w.evaluateJavascript("window.__nioGlassSet ? __nioGlassSet(" + c + ") : 0", v -> {
+                if (!"1".equals(v)) w.evaluateJavascript(glassJs + "(" + c + ");", null);
+            });
         } catch (JSONException ignored) { }
     }
 
@@ -424,7 +427,17 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean statePosted = false;
+    private String lastMediaSig = "";
+
+    /** Sender tilstanden til baren – høyst én gang per bilde (frame). */
     private void pushState() {
+        if (!uiReady || statePosted) return;
+        statePosted = true;
+        root.postOnAnimation(() -> { statePosted = false; pushStateNow(); });
+    }
+
+    private void pushStateNow() {
         if (!uiReady) return;
         WebView w = web();
         try {
@@ -439,17 +452,27 @@ public class MainActivity extends Activity {
             s.put("isHome", onHome());
             s.put("version", BuildConfig.VERSION_NAME);
             JSONArray t = new JSONArray();
+            StringBuilder sig = new StringBuilder();
             for (WebView tw : tabs) {
                 JSONObject o = new JSONObject();
                 o.put("title", tw.getTitle() != null ? tw.getTitle() : "");
                 o.put("url", tw.getUrl() != null ? tw.getUrl() : "");
                 TabInfo ti = info(tw);
                 o.put("locked", ti.locked);
-                o.put("thumb", ti.thumb);
-                o.put("icon", ti.icon);
                 t.put(o);
+                sig.append(System.identityHashCode(ti)).append(':').append(ti.thumb.hashCode()).append(':').append(ti.icon.hashCode()).append(';');
             }
             s.put("tabs", t);
+            // Forhåndsbilder og ikoner er store: send dem bare når de har endret seg
+            if (!sig.toString().equals(lastMediaSig)) {
+                lastMediaSig = sig.toString();
+                JSONArray media = new JSONArray();
+                for (WebView tw : tabs) {
+                    TabInfo ti = info(tw);
+                    media.put(new JSONObject().put("thumb", ti.thumb).put("icon", ti.icon));
+                }
+                s.put("media", media);
+            }
             s.put("current", current);
             ui.evaluateJavascript("window.__state && window.__state(" + s + ")", null);
         } catch (JSONException ignored) { }
@@ -665,7 +688,13 @@ public class MainActivity extends Activity {
             c.scale(k, k);
             c.translate(-w.getScrollX(), -w.getScrollY());
             w.draw(c);
-            info(w).thumb = toDataUrl(b, Bitmap.CompressFormat.JPEG, 60);
+            // Komprimeringen tar tid: gjør den i bakgrunnen så appen ikke hakker
+            TabInfo ti = info(w);
+            new Thread(() -> {
+                String url = toDataUrl(b, Bitmap.CompressFormat.JPEG, 60);
+                b.recycle();
+                runOnUiThread(() -> { ti.thumb = url; pushState(); });
+            }).start();
         } catch (Throwable ignored) { }
     }
 
