@@ -96,4 +96,48 @@
     for (var j = c.rects.length; j < kids.length; j++) kids[j].remove();
   };
   window.__nioGlassLayout();
+
+  // ---------- Hvor lyst er det under baren? ----------
+  // Ser på bakgrunnsfargen til elementene der baren ligger. Svarer med et tall
+  // fra 0 (svart) til 1 (hvitt), eller -1 hvis det ikke går å avgjøre (f.eks. et bilde).
+  window.__nioTone = function () {
+    var c = window.__nioGlassCfg;
+    if (!c || !c.rects.length) return -1;
+    var r = c.rects[0];
+    var vv = window.visualViewport;
+    var k = c.vw > 0 ? (vv ? vv.width : window.innerWidth) / c.vw : 1;
+    var y = (r[1] + r[3] / 2 - c.offsetY) * k;
+    var xs = [0.2, 0.5, 0.8];
+    var total = 0, n = 0;
+    function parse(col) {
+      var m = /rgba?\(([^)]+)\)/.exec(col || '');
+      if (!m) return null;
+      var p = m[1].split(/[ ,\/]+/).filter(Boolean).map(parseFloat);
+      return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+    }
+    function lum(c) { return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255; }
+    for (var i = 0; i < xs.length; i++) {
+      var x = (r[0] + r[2] * xs[i]) * k;
+      var els = doc.elementsFromPoint(x, y);
+      var found = -1;
+      for (var j = 0; j < els.length; j++) {
+        var el = els[j];
+        if (el === root || root.contains(el)) continue;
+        var tag = el.tagName;
+        if (tag === 'IMG' || tag === 'VIDEO' || tag === 'CANVAS' || tag === 'IFRAME') { found = -2; break; }
+        var col = parse(getComputedStyle(el).backgroundColor);
+        if (col && col.a > 0.5) { found = lum(col); break; }
+      }
+      if (found === -1) {
+        var bc = parse(getComputedStyle(doc.body || doc.documentElement).backgroundColor);
+        var hc = parse(getComputedStyle(doc.documentElement).backgroundColor);
+        var pick = bc && bc.a > 0.5 ? bc : hc && hc.a > 0.5 ? hc : null;
+        // Ingen farge satt: nettleseren tegner hvitt (eller mørkt i mørk modus)
+        found = pick ? lum(pick) : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches &&
+          getComputedStyle(doc.documentElement).colorScheme.indexOf('dark') >= 0 ? 0.1 : 1);
+      }
+      if (found >= 0) { total += found; n++; }
+    }
+    return n ? total / n : -1;
+  };
 })

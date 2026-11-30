@@ -248,10 +248,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void closeTab(int i) { runOnUiThread(() -> MainActivity.this.closeTab(i)); }
         @JavascriptInterface public void share() { runOnUiThread(MainActivity.this::share); }
         @JavascriptInterface public void setRegions(String json) { runOnUiThread(() -> applyRegions(json)); }
-        @JavascriptInterface public void setSetting(String key, String value) { runOnUiThread(() -> { settings.edit().putString(key, value).apply(); pushGlass(web()); pushState(); }); }
         @JavascriptInterface public void checkUpdate() { runOnUiThread(() -> updater.check(false)); }
         @JavascriptInterface public void installUpdate() { runOnUiThread(() -> updater.install()); }
-        @JavascriptInterface public void resetSettings() { runOnUiThread(() -> { settings.edit().clear().apply(); pushGlass(web()); pushState(); }); }
+        @JavascriptInterface public void suggest(String q) { fetchSuggestions(q); }
+        @JavascriptInterface public void showKeyboard() {
+            runOnUiThread(() -> {
+                ui.requestFocus();
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                imm.showSoftInput(ui, InputMethodManager.SHOW_IMPLICIT);
+            });
+        }
     }
 
     private void applyRegions(String json) {
@@ -281,47 +287,91 @@ public class MainActivity extends Activity {
     // Glasset (stil 4) inni nettsiden
     // ---------------------------------------------------------------------
 
-    /** Glass-stiler. Verdiene kan finjusteres i Innstillinger. */
-    private static float[] preset(String style) {
-        //                          blur, forvrengning, metning(%), tint
-        if ("frost".equals(style)) return new float[]{18f, 0f, 120f, 1f};
-        if ("clear".equals(style)) return new float[]{2f, 60f, 110f, 0.35f};
-        return new float[]{8f, 150f, 150f, 1f}; // "liquid" – Liquid Glass UI (stil 4)
-    }
-
-    private String setting(String key, String def) { return settings.getString(key, def); }
-
-    private float settingF(String key, float def) {
-        try { return Float.parseFloat(settings.getString(key, String.valueOf(def))); }
-        catch (NumberFormatException e) { return def; }
-    }
-
-    private JSONObject settingsJson() throws JSONException {
-        String style = setting("style", "liquid");
-        float[] p = preset(style);
-        JSONObject o = new JSONObject();
-        o.put("style", style);
-        o.put("blur", settingF("blur", p[0]));
-        o.put("distortion", settingF("distortion", p[1]));
-        o.put("saturate", p[2]);
-        o.put("tint", settingF("tint", p[3]));
-        return o;
-    }
+    /** Glasset er alltid "Klart": blur 6, forvrengning 190, metning 110 %, tint 30 %. */
+    private static final double GLASS_BLUR = 6, GLASS_DISTORTION = 190, GLASS_SATURATE = 110;
 
     /** Legger stil 4-glasset inn i nettsiden, akkurat under glassflatene i baren. */
     private void pushGlass(WebView w) {
         if (w == null || glassJs.isEmpty() || uiWidthCss <= 0) return;
         try {
-            JSONObject st = settingsJson();
             JSONObject cfg = new JSONObject();
             cfg.put("rects", glassRects);
             cfg.put("vw", uiWidthCss);
             cfg.put("offsetY", (onHome() ? 0 : statusInset) / density);
-            cfg.put("blur", st.getDouble("blur"));
-            cfg.put("distortion", st.getDouble("distortion"));
-            cfg.put("saturate", st.getDouble("saturate"));
+            cfg.put("blur", GLASS_BLUR);
+            cfg.put("distortion", GLASS_DISTORTION);
+            cfg.put("saturate", GLASS_SATURATE);
             w.evaluateJavascript(glassJs + "(" + cfg + ");", null);
         } catch (JSONException ignored) { }
+    }
+
+    // ---------------------------------------------------------------------
+    // Scrolling og farge under baren
+    // ---------------------------------------------------------------------
+
+    private boolean compact = false;
+    private int scrollAcc = 0;
+    private String tone = "";
+
+    private void setCompact(boolean on) {
+        if (on == compact) return;
+        compact = on;
+        scrollAcc = 0;
+        if (uiReady) ui.evaluateJavascript("window.__scrollMode && __scrollMode(" + on + ")", null);
+    }
+
+    /** Blar du ned: liten bar med bare adressen. Blar du opp: hele baren. */
+    private void onPageScroll(int y, int dy) {
+        int slop = Math.round(10 * density);
+        if (y <= slop) { setCompact(false); }
+        else {
+            if ((dy > 0) != (scrollAcc > 0)) scrollAcc = 0;
+            scrollAcc += dy;
+            if (scrollAcc > 3 * slop) setCompact(true);
+            else if (scrollAcc < -3 * slop) setCompact(false);
+        }
+        probeTone(140);
+    }
+
+    private final Runnable toneProbe = this::runToneProbe;
+
+    /** Sjekk (litt forsinket) om det er lyst eller mørkt under baren. */
+    private void probeTone(long delayMs) {
+        root.removeCallbacks(toneProbe);
+        root.postDelayed(toneProbe, delayMs);
+    }
+
+    private void runToneProbe() {
+        WebView w = web();
+        if (w == null || !uiReady) return;
+        w.evaluateJavascript("window.__nioTone ? __nioTone() : -1", value -> {
+            double lum;
+            try { lum = Double.parseDouble(value); } catch (Exception e) { return; }
+            if (lum < 0) return; // bilde eller ukjent: behold fargen vi har
+            // Litt "treghet" så den ikke blinker frem og tilbake rundt grensen
+            String t = tone.equals("dark") ? (lum > 0.6 ? "light" : "dark") : (lum < 0.45 ? "dark" : "light");
+            if (!t.equals(tone)) {
+                tone = t;
+                ui.evaluateJavascript("window.__tone && __tone('" + t + "')", null);
+            }
+        });
+    }
+
+    /** Søkeforslag fra Google mens du skriver. */
+    private void fetchSuggestions(String q) {
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(
+                        "https://suggestqueries.google.com/complete/search?client=firefox&hl=no&q="
+                                + URLEncoder.encode(q, StandardCharsets.UTF_8)).openConnection();
+                c.setConnectTimeout(4000);
+                c.setReadTimeout(4000);
+                String body = new String(c.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                JSONArray list = new JSONArray(body).getJSONArray(1);
+                String js = "window.__suggestions && __suggestions(" + JSONObject.quote(q) + "," + list + ")";
+                runOnUiThread(() -> { if (uiReady) ui.evaluateJavascript(js, null); });
+            } catch (Exception ignored) { }
+        }).start();
     }
 
     private String readAsset(String name) {
@@ -350,7 +400,6 @@ public class MainActivity extends Activity {
             s.put("loading", loading);
             s.put("bookmarked", indexOfBookmark(url) >= 0);
             s.put("isHome", onHome());
-            s.put("settings", settingsJson());
             s.put("version", BuildConfig.VERSION_NAME);
             JSONArray t = new JSONArray();
             for (WebView tw : tabs) {
@@ -397,6 +446,10 @@ public class MainActivity extends Activity {
 
         // Ingen "strekk"-effekt når man drar forbi toppen/bunnen
         w.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        w.setOnScrollChangeListener((v, x, y, ox, oy) -> {
+            if (v != web()) return;
+            onPageScroll(y, y - oy);
+        });
 
         w.setWebViewClient(new WebViewClient() {
             @Override
@@ -405,6 +458,10 @@ public class MainActivity extends Activity {
                 String scheme = uri.getScheme() == null ? "" : uri.getScheme();
                 if (HOME_HOST.equals(uri.getHost()) && "/settings".equals(uri.getPath())) {
                     if (uiReady) ui.evaluateJavascript("window.__openSettings && __openSettings()", null);
+                    return true;
+                }
+                if (HOME_HOST.equals(uri.getHost()) && "/search".equals(uri.getPath())) {
+                    if (uiReady) ui.evaluateJavascript("window.__openSearch && __openSearch()", null);
                     return true;
                 }
                 if (scheme.equals("http") || scheme.equals("https")) return false;
@@ -435,7 +492,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
-                if (view == web()) { loading = true; progress = 5; applyInsets(); pushState(); }
+                if (view == web()) { loading = true; progress = 5; setCompact(false); applyInsets(); pushState(); }
             }
 
             @Override
@@ -449,6 +506,7 @@ public class MainActivity extends Activity {
                 pushHomeInsets(view);
                 if (view == web()) { loading = false; progress = 100; applyInsets(); pushState(); }
                 pushGlass(view);
+                probeTone(150);
                 saveTabs();
             }
 
@@ -496,7 +554,9 @@ public class MainActivity extends Activity {
         tabContainer.addView(w, new FrameLayout.LayoutParams(-1, -1));
         w.onResume();
         pushGlass(w);
+        setCompact(false);
         applyInsets();
+        probeTone(300);
         loading = w.getProgress() < 100;
         progress = w.getProgress();
         pushState();

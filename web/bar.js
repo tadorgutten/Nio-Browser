@@ -1,16 +1,12 @@
 // =========================================================
-// Nio Browser – glassbaren. Snakker med Android via window.Native
+// Nio Browser – glassbaren og sidene. Snakker med Android via window.Native
 // (se MainActivity.java). Android sender tilstand med window.__state({...}).
 // =========================================================
 (function () {
   const $ = (id) => document.getElementById(id);
-  const Native = window.Native || {
-    // Reserve når siden åpnes i en vanlig nettleser (for testing på PC)
-    navigate() {}, back() {}, forward() {}, home() {}, reload() {}, stop() {},
-    toggleBookmark() {}, openUrl() {}, removeBookmark() {}, newTab() {},
-    switchTab() {}, closeTab() {}, share() {}, setRegions() {}, ready() {},
-    setSetting() {}, resetSettings() {}, checkUpdate() {}, installUpdate() {},
-  };
+  const body = document.body;
+  const noop = () => {};
+  const Native = window.Native || new Proxy({}, { get: () => noop }); // reserve ved testing på PC
 
   // ---------- Glasslag ----------
   function glassify(el) {
@@ -29,13 +25,11 @@
 
   // ---------- Tilstand fra Android ----------
   let state = { url: '', title: '', canBack: false, canForward: false, progress: 100, loading: false,
-    bookmarked: false, isHome: true, tabs: [], current: 0, bookmarks: [] };
-  const field = $('field');
-  const address = $('address');
+    bookmarked: false, isHome: true, tabs: [], current: 0, bookmarks: [], version: '' };
 
   const isHomeUrl = (url) => /^https?:\/\/nio\.home(\/|$)/.test(url || '');
 
-  // Det som vises i feltet når du ikke skriver: søkeordet, eller bare nettstedet
+  // Det som vises i baren: søkeordet, eller bare nettstedet (porsche.com)
   function displayUrl(url) {
     if (!url || isHomeUrl(url)) return '';
     try {
@@ -48,43 +42,49 @@
       return u.hostname.replace(/^www\./, '');
     } catch (e) { return url; }
   }
-  function hostOf(url) {
-    try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; }
-  }
-
-  function updateColorMode() {
-    document.body.classList.toggle('on-color', !!state.isHome);
-  }
+  const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
 
   window.__state = function (s) {
+    const wasHome = state.isHome;
     state = Object.assign(state, s);
     $('backBtn').disabled = !state.canBack;
     $('fwdBtn').disabled = !state.canForward;
-    field.classList.toggle('is-loading', !!state.loading);
+    $('field').classList.toggle('is-loading', !!state.loading);
     $('progress').style.transform = `scaleX(${state.loading ? Math.max(0.08, state.progress / 100) : 1})`;
-    if (document.activeElement !== address) address.value = displayUrl(state.url);
-    updateColorMode();
-    if (state.settings) applySettings(state.settings);
+    const text = displayUrl(state.url);
+    $('fieldText').textContent = text || 'Søk eller skriv adresse';
+    $('fieldText').classList.toggle('is-placeholder', !text);
+    $('tabNum').textContent = state.tabs.length > 99 ? '∞' : String(state.tabs.length || 1);
     if (state.version) $('versionText').textContent = 'Nio Browser ' + state.version;
+    body.classList.toggle('is-home', !!state.isHome);
+    if (state.isHome) setCompact(false);
+    else if (body.classList.contains('compact')) sizeCompact();
+    if (wasHome !== state.isHome) trackRegions(600);
     if (openPage === 'tabsPage') renderTabs();
     if (openPage === 'bookmarksPage') renderBookmarks();
   };
 
-  // ---------- Adressefelt ----------
-  // Trykk: hele adressen kommer fram, markert. Enter: søk eller gå til siden.
-  address.addEventListener('focus', () => {
-    closeAll();
-    address.value = state.url && !isHomeUrl(state.url) ? state.url : '';
-    setTimeout(() => address.select(), 0);
-  });
-  address.addEventListener('blur', () => { address.value = displayUrl(state.url); });
-  address.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      const text = address.value.trim();
-      if (text) Native.navigate(text);
-      address.blur();
-    }
-  });
+  // ---------- Svart eller hvit tekst etter fargen under baren ----------
+  window.__tone = function (tone) {
+    body.classList.toggle('tone-dark', tone === 'dark');
+    body.classList.toggle('tone-light', tone !== 'dark');
+  };
+
+  // ---------- Liten bar når du blar nedover ----------
+  function sizeCompact() {
+    const m = $('measure');
+    m.textContent = $('fieldText').textContent;
+    const w = Math.min(window.innerWidth - 20, Math.max(150, m.offsetWidth + 56));
+    document.documentElement.style.setProperty('--bar-w', w + 'px');
+  }
+  function setCompact(on) {
+    if (on && (state.isHome || openPage || menuOpen)) on = false;
+    if (body.classList.contains('compact') === on) return;
+    if (on) sizeCompact(); else document.documentElement.style.removeProperty('--bar-w');
+    body.classList.toggle('compact', on);
+    trackRegions(650);
+  }
+  window.__scrollMode = function (compact) { setCompact(!!compact); };
 
   // ---------- Trykk-animasjon ----------
   document.addEventListener('pointerdown', (e) => {
@@ -95,7 +95,7 @@
   });
   const release = () => {
     document.querySelectorAll('.btn.is-pressed').forEach((btn) => {
-      const wait = Math.max(0, 150 - (performance.now() - (btn._downAt || 0)));
+      const wait = Math.max(0, 120 - (performance.now() - (btn._downAt || 0)));
       setTimeout(() => btn.classList.remove('is-pressed'), wait);
     });
   };
@@ -109,6 +109,10 @@
   $('bookmarkBtn').addEventListener('click', () => togglePage('bookmarksPage'));
   $('tabsBtn').addEventListener('click', () => togglePage('tabsPage'));
   $('moreBtn').addEventListener('click', () => toggleMenu());
+  $('field').addEventListener('click', () => {
+    if (body.classList.contains('compact')) { setCompact(false); return; } // første trykk: hele baren fram
+    openSearch(state.url && !isHomeUrl(state.url) ? state.url : '');
+  });
   $('newTabBtn').addEventListener('click', () => { closeAll(); Native.newTab(); });
   $('addBookmarkBtn').addEventListener('click', () => {
     if (!state.url || isHomeUrl(state.url)) { toast('Åpne en nettside først'); return; }
@@ -116,72 +120,166 @@
     Native.toggleBookmark();
     toast('Lagt til i bokmerker');
   });
+  $('settingsClose').addEventListener('click', () => closePage());
+  $('checkUpdateBtn').addEventListener('click', () => { toast('Sjekker …'); Native.checkUpdate(); });
   document.querySelectorAll('.menu__item').forEach((item) => {
     item.addEventListener('click', () => {
       const act = item.dataset.act;
-      closeAll();
+      closeMenu();
       if (act === 'newTab') Native.newTab();
       if (act === 'reload') Native.reload();
       if (act === 'share') Native.share();
-      if (act === 'settings') { openPageById('settingsPage'); return; }
+      if (act === 'settings') openPageById('settingsPage');
     });
   });
 
-  // ---------- Helsider (faner, bokmerker) og meny ----------
+  // ---------- Menyen (vokser fram inni baren) ----------
   const scrim = $('scrim');
-  const menu = $('menuSheet');
-  let openPage = null, menuOpen = false;
+  let menuOpen = false;
+  function openMenu() {
+    closePage();
+    setCompact(false);
+    menuOpen = true;
+    scrim.hidden = false;
+    body.classList.add('menu-open');
+    requestAnimationFrame(() => scrim.classList.add('is-open'));
+    trackRegions(400);
+  }
+  function closeMenu() {
+    if (!menuOpen) return;
+    menuOpen = false;
+    body.classList.remove('menu-open');
+    scrim.classList.remove('is-open');
+    setTimeout(() => { if (!menuOpen) { scrim.hidden = true; reportRegions(); } }, 220);
+    trackRegions(400);
+  }
+  function toggleMenu() { if (menuOpen) closeMenu(); else openMenu(); }
+  scrim.addEventListener('pointerdown', closeMenu);
 
+  // ---------- Helsider ----------
+  let openPage = null;
   function openPageById(id) {
     closeMenu();
+    setCompact(false);
     document.querySelectorAll('[data-page]').forEach((p) => {
       if (p.id !== id) { p.classList.remove('is-open'); p.hidden = true; }
     });
     const p = $(id);
     openPage = id;
     if (id === 'tabsPage') renderTabs();
-    else if (id === 'bookmarksPage') renderBookmarks();
+    if (id === 'bookmarksPage') renderBookmarks();
+    body.classList.toggle('searching', id === 'searchPage');
     p.hidden = false;
-    document.body.classList.add('page-open');
     requestAnimationFrame(() => requestAnimationFrame(() => p.classList.add('is-open')));
-    trackRegions(700);
+    trackRegions(600);
   }
   function closePage() {
     if (!openPage) return;
     const p = $(openPage);
+    if (openPage === 'searchPage') $('searchInput').blur();
     p.classList.remove('is-open');
     openPage = null;
-    setTimeout(() => { if (!openPage) { p.hidden = true; reportRegions(); } }, 260);
-    trackRegions(300);
+    body.classList.remove('searching');
+    setTimeout(() => { if (!openPage) { p.hidden = true; reportRegions(); } }, 300);
+    trackRegions(500);
   }
   function togglePage(id) { if (openPage === id) closePage(); else openPageById(id); }
-
-  function openMenu() {
-    closePage();
-    menu.style.bottom = window.innerHeight - $('bar').getBoundingClientRect().top + 10 + 'px';
-    menu.hidden = false; scrim.hidden = false;
-    requestAnimationFrame(() => { menu.classList.add('is-open'); scrim.classList.add('is-open'); });
-    menuOpen = true;
-    trackRegions(600);
-  }
-  function closeMenu() {
-    if (!menuOpen) return;
-    menu.classList.remove('is-open'); scrim.classList.remove('is-open');
-    menuOpen = false;
-    setTimeout(() => { if (!menuOpen) { menu.hidden = true; scrim.hidden = true; reportRegions(); } }, 300);
-    trackRegions(320);
-  }
-  function toggleMenu() { if (menuOpen) closeMenu(); else openMenu(); }
   function closeAll() { closeMenu(); closePage(); }
-  scrim.addEventListener('pointerdown', closeMenu);
-  window.__openSettings = function () { openPageById('settingsPage'); };
+  window.__openSettings = () => openPageById('settingsPage');
   window.__closeSheets = function () { const was = !!(openPage || menuOpen); closeAll(); return was; };
 
-  // Farge på merket til hver fane, ut fra nettstedet
+  // ---------- Søkesiden ----------
+  const input = $('searchInput');
+  let recent = [];
+  try { recent = JSON.parse(localStorage.getItem('recent') || '[]'); } catch (e) { recent = []; }
+
+  function openSearch(prefill) {
+    openPageById('searchPage');
+    input.value = prefill || '';
+    updateSearch();
+    setTimeout(() => {
+      input.focus();
+      if (input.value) input.select();
+      Native.showKeyboard();
+    }, 60);
+  }
+  window.__openSearch = () => openSearch('');
+
+  function closeSearch() { closePage(); }
+  $('searchCancel').addEventListener('click', closeSearch);
+  $('searchClear').addEventListener('click', () => { input.value = ''; updateSearch(); input.focus(); });
+
+  function go(text) {
+    text = text.trim();
+    if (!text) return;
+    recent = [text].concat(recent.filter((r) => r !== text)).slice(0, 12);
+    localStorage.setItem('recent', JSON.stringify(recent));
+    closeSearch();
+    Native.navigate(text);
+  }
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(input.value); });
+
+  let suggestTimer = 0;
+  function updateSearch() {
+    const v = input.value.trim();
+    $('searchClear').hidden = !input.value;
+    if (!v) {
+      $('suggestCard').hidden = true;
+      $('recentCard').hidden = false;
+      renderRecent();
+    } else {
+      $('recentCard').hidden = true;
+      $('suggestCard').hidden = false;
+      renderSuggestions(v, lastSuggest.q === v ? lastSuggest.list : []);
+      clearTimeout(suggestTimer);
+      suggestTimer = setTimeout(() => Native.suggest(v), 120);
+    }
+  }
+  input.addEventListener('input', updateSearch);
+
+  function chip(text, highlight) {
+    const c = document.createElement('button');
+    c.className = 'chip';
+    const span = document.createElement('span');
+    if (highlight && text.toLowerCase().startsWith(highlight.toLowerCase())) {
+      const b = document.createElement('b');
+      b.textContent = text.slice(0, highlight.length);
+      span.append(b, document.createTextNode(text.slice(highlight.length)));
+    } else {
+      span.textContent = text;
+    }
+    c.appendChild(span);
+    c.addEventListener('click', () => go(text));
+    return c;
+  }
+  function renderRecent() {
+    const list = $('recentList');
+    list.textContent = '';
+    if (!recent.length) {
+      list.innerHTML = '<span class="none">Ingen nylige søk</span>';
+      return;
+    }
+    recent.forEach((r) => list.appendChild(chip(r)));
+  }
+  $('clearRecent').addEventListener('click', () => { recent = []; localStorage.removeItem('recent'); renderRecent(); });
+
+  let lastSuggest = { q: '', list: [] };
+  function renderSuggestions(q, list) {
+    const box = $('suggestList');
+    box.textContent = '';
+    const items = [q].concat(list.filter((s) => s.toLowerCase() !== q.toLowerCase())).slice(0, 8);
+    items.forEach((s) => box.appendChild(chip(s, q)));
+  }
+  window.__suggestions = function (q, list) {
+    lastSuggest = { q, list: list || [] };
+    if (input.value.trim() === q) renderSuggestions(q, lastSuggest.list);
+  };
+
+  // ---------- Faner og bokmerker ----------
   function badgeColor(host) {
     let h = 0;
     for (const c of host) h = (h * 31 + c.charCodeAt(0)) % 360;
-    return `hsl(${h}, 70%, 55%)`;
+    return `hsl(${h}, 65%, 60%)`;
   }
   const xIcon = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
@@ -193,12 +291,12 @@
       const host = home ? 'Nio Browser' : hostOf(t.url);
       const card = document.createElement('div');
       card.className = 'lg card tabcard' + (i === state.current ? ' is-current' : '');
-      card.style.transitionDelay = Math.min(i, 8) * 30 + 'ms';
+      card.style.transitionDelay = Math.min(i, 8) * 25 + 'ms';
       card.innerHTML = `<div class="card__top"><span class="badge"></span><button class="x" aria-label="Lukk fane">${xIcon}</button></div>
         <div class="card__title"></div><div class="card__url"></div>`;
       const badge = card.querySelector('.badge');
       badge.textContent = (host[0] || 'N').toUpperCase();
-      badge.style.setProperty('--badge', home ? 'linear-gradient(135deg,#5b8def,#c58ae6)' : badgeColor(host));
+      badge.style.setProperty('--badge', home ? 'linear-gradient(135deg,#b9a7ff,#ffb8d9)' : badgeColor(host));
       card.querySelector('.card__title').textContent = home ? 'Hjemmeside' : (t.title || host || 'Ny fane');
       card.querySelector('.card__url').textContent = host;
       glassify(card);
@@ -223,7 +321,7 @@
       const host = hostOf(b.url);
       const card = document.createElement('div');
       card.className = 'lg card rowcard';
-      card.style.transitionDelay = Math.min(i, 10) * 25 + 'ms';
+      card.style.transitionDelay = Math.min(i, 10) * 20 + 'ms';
       card.innerHTML = `<span class="badge"></span><div class="card__text"><div class="card__title"></div><div class="card__url"></div></div>
         <button class="x" aria-label="Fjern bokmerke">${xIcon}</button>`;
       const badge = card.querySelector('.badge');
@@ -249,22 +347,40 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { t.classList.remove('is-on'); setTimeout(() => (t.hidden = true), 250); }, 1600);
   }
+  window.__toast = toast;
+
+  // ---------- Oppdatering ----------
+  const upd = $('updateBox');
+  window.__updateAvailable = function (name) {
+    $('updateName').textContent = name || '';
+    upd.style.bottom = window.innerHeight - $('bar').getBoundingClientRect().top + 10 + 'px';
+    upd.hidden = false;
+    requestAnimationFrame(() => upd.classList.add('is-open'));
+    trackRegions(600);
+  };
+  function hideUpdate() { upd.classList.remove('is-open'); setTimeout(() => { upd.hidden = true; reportRegions(); }, 300); trackRegions(350); }
+  $('updateBtn').addEventListener('click', () => { hideUpdate(); Native.installUpdate(); });
+  $('updateX').addEventListener('click', hideUpdate);
 
   // ---------- Områder til Android ----------
   // hit  = hvor trykk skal gå til baren (resten går til nettsiden under)
-  // blur = hvor Android skal tegne blur av nettsiden (x, y, bredde, høyde, radius)
+  // blur = glassflater (x, y, bredde, høyde, radius, [egen blur]) som glass.js legger inn i nettsiden
   function rectOf(el) {
     const r = el.getBoundingClientRect();
     return [r.left, r.top, r.width, r.height, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0];
   }
-  const full = () => [0, 0, window.innerWidth, window.innerHeight, 0, 26];
+  const full = () => [0, 0, window.innerWidth, window.innerHeight, 0, 30];
   let lastJson = '';
   function reportRegions() {
-    const bar = rectOf($('bar'));
-    let blur = [bar], hit = [bar];
-    if (openPage) { blur = [full()]; hit = [full()]; }
-    else if (menuOpen) { blur = [bar, rectOf(menu)]; hit = [full()]; }
-    if (!upd.hidden && !openPage) { blur.push(rectOf(upd)); if (!menuOpen) hit.push(rectOf(upd)); }
+    let blur, hit;
+    if (openPage) {
+      blur = [full()]; hit = [full()];
+    } else {
+      const bar = rectOf($('bar'));
+      blur = [bar]; hit = [bar];
+      if (menuOpen) hit = [full()];
+      if (!upd.hidden) { blur.push(rectOf(upd)); hit.push(rectOf(upd)); }
+    }
     const json = JSON.stringify({ hit, blur, vw: window.innerWidth, sheet: !!(openPage || menuOpen) });
     if (json !== lastJson) { lastJson = json; Native.setRegions(json); }
   }
@@ -282,49 +398,6 @@
   window.addEventListener('resize', () => trackRegions(400));
   new ResizeObserver(() => trackRegions(100)).observe($('bar'));
 
-  // ---------- Innstillinger (glass-stil) ----------
-  let settings = { style: 'liquid', blur: 8, distortion: 150, tint: 1 };
-  function applySettings(s) {
-    settings = s;
-    document.documentElement.style.setProperty('--tint-k', s.tint);
-    document.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('is-on', b.dataset.style === s.style));
-    const set = (id, v, txt) => { if (document.activeElement !== $(id)) $(id).value = v; $(id + 'Val').textContent = txt; };
-    set('setBlur', s.blur, Math.round(s.blur) + ' px');
-    set('setDist', s.distortion, Math.round(s.distortion));
-    set('setTint', Math.round(s.tint * 100), Math.round(s.tint * 100) + ' %');
-  }
-  document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
-    // Ny stil: start fra stilens standardverdier
-    Native.setSetting('blur', ''); Native.setSetting('distortion', ''); Native.setSetting('tint', '');
-    Native.setSetting('style', b.dataset.style);
-  }));
-  const slider = (id, key, toValue) => $(id).addEventListener('input', (e) => {
-    const v = toValue(+e.target.value);
-    applySettings(Object.assign({}, settings, { [key]: v }));
-    Native.setSetting(key, String(v));
-  });
-  slider('setBlur', 'blur', (v) => v);
-  slider('setDist', 'distortion', (v) => v);
-  slider('setTint', 'tint', (v) => v / 100);
-  $('resetSettings').addEventListener('click', () => Native.resetSettings());
-  $('checkUpdateBtn').addEventListener('click', () => { toast('Sjekker …'); Native.checkUpdate(); });
-
-  // ---------- Oppdatering ----------
-  const upd = $('updateBox');
-  window.__toast = toast;
-  window.__updateAvailable = function (name) {
-    $('updateName').textContent = name || '';
-    upd.style.bottom = window.innerHeight - $('bar').getBoundingClientRect().top + 10 + 'px';
-    upd.hidden = false;
-    requestAnimationFrame(() => upd.classList.add('is-open'));
-    trackRegions(600);
-  };
-  function hideUpdate() { upd.classList.remove('is-open'); setTimeout(() => { upd.hidden = true; reportRegions(); }, 300); trackRegions(350); }
-  $('updateBtn').addEventListener('click', () => { hideUpdate(); Native.installUpdate(); });
-  $('updateX').addEventListener('click', hideUpdate);
-  $('settingsClose').addEventListener('click', () => closePage());
-
-  updateColorMode();
   reportRegions();
   Native.ready();
 })();

@@ -6,106 +6,129 @@
   <title>Nio Browser – bar</title>
   <link rel="stylesheet" href="bar.css">
 </head>
-<body>
+<body class="tone-light is-home">
   <!--
     Glasslaget som ligger oppå nettsidene. Selve nettsiden er en egen
-    Android-WebView under. Android tegner en ekte blur av siden bak glassflatene,
-    og denne siden tegner tint, glans og knapper oppå.
+    Android-WebView under. Blur og forvrengning (stil 4) legges inn i nettsiden
+    av inject/glass.js; denne siden tegner tint, glans, tekst og knapper oppå.
   -->
 
-  <!-- Mørk bakgrunn bak menyen (trykk for å lukke) -->
+  <!-- Usynlig flate bak åpen meny (trykk for å lukke) -->
   <div class="scrim" id="scrim" hidden></div>
+
+  <!-- ===== Side: søk ===== -->
+  <section class="page page--search" id="searchPage" data-page hidden>
+    <div class="search-top">
+      <div class="lg searchfield">
+        <svg class="searchfield__icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>
+        <input id="searchInput" type="url" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off"
+               spellcheck="false" enterkeyhint="go" placeholder="Søk eller skriv adresse">
+        <button class="searchfield__clear" id="searchClear" aria-label="Tøm" hidden>
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <button class="cancel" id="searchCancel">Avbryt</button>
+    </div>
+    <div class="list">
+      <div class="lg card scard" id="recentCard">
+        <div class="scard__head"><span>Nylige søk</span><button id="clearRecent">Fjern alle</button></div>
+        <div class="chips" id="recentList"></div>
+      </div>
+      <div class="lg card scard" id="suggestCard" hidden>
+        <div class="scard__head"><span>Søkeforslag</span></div>
+        <div class="chips" id="suggestList"></div>
+      </div>
+    </div>
+  </section>
 
   <!-- ===== Side: faner ===== -->
   <section class="page" id="tabsPage" data-page hidden>
-    <header class="page__head">
-      <h1>Faner</h1>
-      <button class="lg round" id="newTabBtn" aria-label="Ny fane">
-        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-      </button>
-    </header>
+    <header class="page__head"><h1>Faner</h1></header>
+    <button class="lg round page__btn" id="newTabBtn" aria-label="Ny fane">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
     <div class="grid" id="tabGrid"></div>
   </section>
 
   <!-- ===== Side: bokmerker ===== -->
   <section class="page" id="bookmarksPage" data-page hidden>
-    <header class="page__head">
-      <h1>Bokmerker</h1>
-      <button class="lg round" id="addBookmarkBtn" aria-label="Legg til denne siden">
-        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-      </button>
-    </header>
+    <header class="page__head"><h1>Bokmerker</h1></header>
+    <button class="lg round page__btn" id="addBookmarkBtn" aria-label="Legg til denne siden">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
     <div class="list" id="bookmarkList"></div>
   </section>
 
   <!-- ===== Side: innstillinger ===== -->
   <section class="page" id="settingsPage" data-page hidden>
-    <header class="page__head">
-      <h1>Innstillinger</h1>
-      <button class="lg round" id="settingsClose" aria-label="Lukk">
-        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-    </header>
+    <header class="page__head"><h1>Innstillinger</h1></header>
+    <!-- X-en står nøyaktig der tannhjulet på hjemmesiden står -->
+    <button class="lg round page__btn" id="settingsClose" aria-label="Lukk">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
     <div class="list">
-      <div class="lg card setcard">
-        <div class="set__title">Glass-stil</div>
-        <div class="seg">
-          <button data-style="liquid">Liquid Glass</button>
-          <button data-style="frost">Frostet</button>
-          <button data-style="clear">Klart</button>
-        </div>
-        <label class="set__row">Blur <b id="setBlurVal"></b><input type="range" id="setBlur" min="0" max="30" step="1"></label>
-        <label class="set__row">Forvrengning <b id="setDistVal"></b><input type="range" id="setDist" min="0" max="300" step="10"></label>
-        <label class="set__row">Tint <b id="setTintVal"></b><input type="range" id="setTint" min="0" max="150" step="5"></label>
-        <button class="set__reset" id="resetSettings">Tilbakestill</button>
-      </div>
       <div class="lg card setcard">
         <div class="set__line"><span>Søkemotor</span><span>Google</span></div>
         <div class="set__line"><span>Tema</span><span>Følger telefonen</span></div>
         <div class="set__line"><span>Versjon</span><span id="versionText">Nio Browser</span></div>
-        <button class="set__reset" id="checkUpdateBtn">Se etter oppdatering</button>
+        <button class="set__btn" id="checkUpdateBtn">Se etter oppdatering</button>
       </div>
-    </div>
-  </section>
-
-  <!-- ===== Meny (tre prikker) – kommer senere ===== -->
-  <section class="lg sheet" id="menuSheet" hidden>
-    <div class="menu">
-      <button class="menu__item" data-act="newTab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ny fane</button>
-      <button class="menu__item" data-act="reload"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Last inn på nytt</button>
-      <button class="menu__item" data-act="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>Innstillinger</button>
-      <button class="menu__item" data-act="share"><svg viewBox="0 0 24 24"><path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"/></svg>Del siden</button>
     </div>
   </section>
 
   <!-- ===== Bunnbaren ===== -->
   <nav class="lg bar" id="bar">
-    <label class="field" id="field">
-      <svg class="field__icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>
-      <input id="address" type="url" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off"
-             spellcheck="false" enterkeyhint="go" placeholder="Søk eller skriv adresse">
-      <span class="field__progress" id="progress"></span>
-    </label>
+    <!-- Menyen (tre prikker) vokser fram inni baren -->
+    <div class="fold fold--menu" id="menuFold">
+      <div class="fold__inner">
+        <div class="menu">
+          <button class="menu__item" data-act="newTab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ny fane</button>
+          <button class="menu__item" data-act="reload"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Last inn på nytt</button>
+          <button class="menu__item" data-act="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>Innstillinger</button>
+          <button class="menu__item" data-act="share"><svg viewBox="0 0 24 24"><path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"/></svg>Del siden</button>
+        </div>
+      </div>
+    </div>
 
-    <div class="buttons">
-      <button class="btn" id="backBtn" aria-label="Tilbake">
-        <svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
-      </button>
-      <button class="btn" id="fwdBtn" aria-label="Fram">
-        <svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>
-      </button>
-      <button class="btn" id="homeBtn" aria-label="Hjem">
-        <svg viewBox="0 0 24 24"><path d="M4.5 10.2L12 4l7.5 6.2V19a1.5 1.5 0 0 1-1.5 1.5h-3.5V15a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1v5.5H6A1.5 1.5 0 0 1 4.5 19z"/></svg>
-      </button>
-      <button class="btn" id="bookmarkBtn" aria-label="Bokmerker">
-        <svg viewBox="0 0 24 24"><path d="M7.5 4h9A1.5 1.5 0 0 1 18 5.5V20l-6-4-6 4V5.5A1.5 1.5 0 0 1 7.5 4z"/></svg>
-      </button>
-      <button class="btn" id="tabsBtn" aria-label="Faner">
-        <svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/></svg>
-      </button>
-      <button class="btn" id="moreBtn" aria-label="Meny">
-        <svg viewBox="0 0 24 24" class="dots"><circle cx="12" cy="5.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.5" r="1.6"/></svg>
-      </button>
+    <!-- Adressefeltet (skjules på hjemmesiden, der søkefeltet står midt på siden) -->
+    <div class="fold fold--field">
+      <div class="fold__inner">
+        <div class="field" id="field" role="button" tabindex="0">
+          <svg class="field__icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>
+          <span class="field__text" id="fieldText">Søk eller skriv adresse</span>
+          <span class="field__progress" id="progress"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Knappene (forsvinner når du blar nedover) -->
+    <div class="fold fold--buttons">
+      <div class="fold__inner">
+        <div class="buttons">
+          <button class="btn" id="backBtn" aria-label="Tilbake">
+            <svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
+          </button>
+          <button class="btn" id="fwdBtn" aria-label="Fram">
+            <svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>
+          </button>
+          <button class="btn" id="homeBtn" aria-label="Hjem">
+            <svg viewBox="0 0 24 24"><path d="M4.5 10.2L12 4l7.5 6.2V19a1.5 1.5 0 0 1-1.5 1.5h-3.5V15a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1v5.5H6A1.5 1.5 0 0 1 4.5 19z"/></svg>
+          </button>
+          <button class="btn" id="bookmarkBtn" aria-label="Bokmerker">
+            <svg viewBox="0 0 24 24"><path d="M7.5 4h9A1.5 1.5 0 0 1 18 5.5V20l-6-4-6 4V5.5A1.5 1.5 0 0 1 7.5 4z"/></svg>
+          </button>
+          <button class="btn" id="tabsBtn" aria-label="Faner">
+            <svg viewBox="0 0 24 24" class="tabs-icon">
+              <path d="M8.5 4.5h9a2 2 0 0 1 2 2v9"/>
+              <rect x="4.5" y="8.5" width="11.5" height="11.5" rx="2.6"/>
+              <text id="tabNum" x="10.25" y="16.85" text-anchor="middle">1</text>
+            </svg>
+          </button>
+          <button class="btn" id="moreBtn" aria-label="Meny">
+            <svg viewBox="0 0 24 24" class="dots"><circle cx="12" cy="5.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.5" r="1.6"/></svg>
+          </button>
+        </div>
+      </div>
     </div>
   </nav>
 
@@ -117,6 +140,9 @@
   </div>
 
   <div class="toast" id="toast" hidden></div>
+
+  <!-- Brukes til å måle hvor bred den lille baren skal være -->
+  <span class="measure" id="measure"></span>
 
   <script src="bar.js"></script>
 </body>

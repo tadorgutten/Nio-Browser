@@ -1,57 +1,53 @@
 /* =========================================================
    Nio Browser – glassbaren og sidene over nettsidene
+   Glasset: "Klart" – blur 6, forvrengning 190, tint 30 %
+   (blur og forvrengning ligger i inject/glass.js, inni nettsiden)
    ========================================================= */
 :root {
   font-family: ui-sans-serif, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 
-  --lg-spring: cubic-bezier(0.175, 0.885, 0.32, 2.2);
-  --lg-shadow: 0 6px 6px rgba(0, 0, 0, 0.1), 0 0 22px rgba(0, 0, 0, 0.1);
-
-  /* Lys modus: lys tint og mørke ikoner */
-  --tint: rgba(255, 255, 255, 0.4);
-  --shine-a: rgba(255, 255, 255, 0.65);
-  --shine-b: rgba(255, 255, 255, 0.45);
-  --fg: #1c1c1e;
-  --fg-soft: rgba(28, 28, 30, 0.55);
-  --icon-shadow: none;
-  --press: rgba(255, 255, 255, 0.6);
-  --card: rgba(255, 255, 255, 0.35);
-  --page-tint: rgba(255, 255, 255, 0.25);
+  --ease: cubic-bezier(0.3, 0.8, 0.3, 1);        /* myk, uten mye sprett */
+  --ease-soft: cubic-bezier(0.25, 1, 0.4, 1);    /* glatt Apple-aktig */
+  --lg-shadow: 0 6px 6px rgba(0, 0, 0, 0.08), 0 0 22px rgba(0, 0, 0, 0.1);
+  --tint-k: 0.3;                                 /* tint 30 % */
   --accent: #0a84ff;
 
   /* Settes fra Android-koden */
   --inset-top: 24px;
   --inset-bottom: 0px;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --tint: rgba(30, 30, 34, 0.42);
-    --shine-a: rgba(255, 255, 255, 0.28);
-    --shine-b: rgba(255, 255, 255, 0.18);
-    --fg: #f2f2f7;
-    --fg-soft: rgba(242, 242, 247, 0.55);
-    --press: rgba(255, 255, 255, 0.18);
-    --card: rgba(60, 60, 67, 0.4);
-    --page-tint: rgba(10, 10, 14, 0.3);
-  }
+
+/* Lyst under baren: mørk tekst og ikoner */
+body.tone-light {
+  --tint: rgba(255, 255, 255, 0.9);
+  --shine-a: rgba(255, 255, 255, 0.75);
+  --shine-b: rgba(255, 255, 255, 0.5);
+  --fg: #1c1c1e;
+  --fg-soft: rgba(28, 28, 30, 0.55);
+  --icon-shadow: drop-shadow(0 0 2px rgba(255, 255, 255, 0.6));
+  --press: rgba(255, 255, 255, 0.6);
+  --card: rgba(255, 255, 255, 0.45);
+  --page-tint: rgba(255, 255, 255, 0.4);
+  --page-top: rgba(255, 255, 255, 0.75);
 }
-/* Over hjemmesiden (fargerik bakgrunn): hvite ikoner med skygge, nesten klart glass */
-body.on-color {
-  --tint: rgba(255, 255, 255, 0.12);
-  --shine-a: rgba(255, 255, 255, 0.5);
-  --shine-b: rgba(255, 255, 255, 0.32);
+/* Mørkt under baren: hvit tekst og ikoner */
+body.tone-dark {
+  --tint: rgba(28, 28, 32, 0.9);
+  --shine-a: rgba(255, 255, 255, 0.35);
+  --shine-b: rgba(255, 255, 255, 0.2);
   --fg: #ffffff;
-  --fg-soft: rgba(255, 255, 255, 0.85);
-  --icon-shadow: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
-  --press: rgba(255, 255, 255, 0.28);
-  --card: rgba(255, 255, 255, 0.16);
-  --page-tint: rgba(255, 255, 255, 0.06);
+  --fg-soft: rgba(255, 255, 255, 0.65);
+  --icon-shadow: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+  --press: rgba(255, 255, 255, 0.2);
+  --card: rgba(70, 70, 78, 0.45);
+  --page-tint: rgba(16, 16, 20, 0.45);
+  --page-top: rgba(10, 10, 14, 0.7);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
-body { color: var(--fg); user-select: none; -webkit-user-select: none; }
+body { color: var(--fg); user-select: none; -webkit-user-select: none; transition: color 0.3s ease; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -64,20 +60,41 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   isolation: isolate;
 }
 .lg__tint, .lg__shine { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
-.lg__tint { z-index: 0; background: var(--tint); opacity: var(--tint-k, 1); transition: background-color 0.3s ease; }
+.lg__tint { z-index: 0; background: var(--tint); opacity: var(--tint-k); transition: background-color 0.3s ease; }
 .lg__shine { z-index: 1; box-shadow: inset 2px 2px 1px 0 var(--shine-a), inset -1px -1px 1px 1px var(--shine-b); }
 .lg__content { position: relative; z-index: 2; }
+
+/* Seksjoner som kan foldes inn og ut (glatt høydeanimasjon) */
+.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.42s var(--ease-soft), opacity 0.3s ease; }
+.fold__inner { min-height: 0; overflow: hidden; }
 
 /* ---------- Bunnbaren ---------- */
 .bar {
   position: fixed;
-  left: 10px; right: 10px;
+  left: 50%;
   bottom: calc(var(--inset-bottom) + 2px);
+  width: var(--bar-w, calc(100vw - 20px));
+  transform: translateX(-50%);
   z-index: 10;
+  transition: width 0.45s var(--ease-soft), border-radius 0.45s var(--ease-soft),
+    opacity 0.25s ease, transform 0.35s var(--ease-soft);
 }
-.bar > .lg__content { padding: 6px 8px 4px; display: flex; flex-direction: column; }
+.bar > .lg__content { padding: 4px 8px 4px; display: flex; flex-direction: column; }
 
-/* Søkefeltet er usynlig – bare ikonet og teksten vises, men hele raden kan trykkes */
+/* Menyen inni baren */
+.fold--menu { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.26s var(--ease-soft), opacity 0.18s ease; }
+body.menu-open .fold--menu { grid-template-rows: 1fr; opacity: 1; }
+.menu { display: flex; flex-direction: column; padding: 6px 0 2px; }
+.menu__item {
+  display: flex; align-items: center; gap: 14px;
+  padding: 12px 14px; border-radius: 18px;
+  font-size: 16px; font-weight: 500; text-align: left;
+  transition: background-color 0.12s ease;
+}
+.menu__item svg { width: 22px; height: 22px; filter: var(--icon-shadow); }
+.menu__item:active { background: var(--press); }
+
+/* Adressefeltet: usynlig felt, bare ikon og tekst */
 .field {
   position: relative;
   height: 50px;
@@ -85,20 +102,16 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   padding: 0 14px;
   border-radius: 999px;
   cursor: text;
+  transition: height 0.42s var(--ease-soft), gap 0.42s var(--ease-soft);
 }
-.field__icon { width: 22px; height: 22px; flex: none; color: var(--fg); filter: var(--icon-shadow); }
-#address {
-  flex: 1; min-width: 0; height: 100%;
-  border: 0; outline: 0; background: transparent;
-  font: inherit; font-size: 17px; font-weight: 500;
-  color: var(--fg);
-  text-shadow: var(--text-shadow, none);
-  padding: 0;
-  user-select: text; -webkit-user-select: text;
+.field__icon { width: 22px; height: 22px; flex: none; filter: var(--icon-shadow); transition: width 0.42s var(--ease-soft), opacity 0.25s ease; }
+.field__text {
+  flex: 1; min-width: 0;
+  font-size: 17px; font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: font-size 0.42s var(--ease-soft);
 }
-body.on-color #address { --text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
-#address::placeholder { color: var(--fg-soft); font-weight: 500; }
-
+.field__text.is-placeholder { color: var(--fg-soft); }
 .field__progress {
   position: absolute; left: 18px; right: 18px; bottom: 2px; height: 2.5px;
   border-radius: 2px;
@@ -121,72 +134,103 @@ body.on-color #address { --text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
 }
 .buttons .btn svg { width: 27px; height: 27px; position: relative; z-index: 1; filter: var(--icon-shadow); }
 .buttons .btn .dots { fill: currentColor; stroke: none; }
+.tabs-icon text { fill: currentColor; stroke: none; font-size: 8px; font-weight: 700; font-family: inherit; }
 .btn:disabled { opacity: 0.4; }
 
-/* Trykk-animasjon: en glassboble spretter fram bak ikonet og forsvinner igjen */
+/* Trykk: en rolig glassboble bak ikonet (ingen sprett) */
 .btn::before {
   content: '';
   position: absolute;
   inset: 2px 8px;
   border-radius: 999px;
   background: var(--press);
-  box-shadow: inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.55), inset -1px -1px 1px rgba(255, 255, 255, 0.35),
-    0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.5), inset -1px -1px 1px rgba(255, 255, 255, 0.3);
   opacity: 0;
-  transform: scale(0.55);
-  transition: opacity 0.35s ease, transform 0.45s var(--lg-spring);
+  transform: scale(0.8);
+  transition: opacity 0.3s ease, transform 0.3s var(--ease);
   pointer-events: none;
 }
-.btn svg { transition: transform 0.45s var(--lg-spring); }
-.btn.is-pressed::before { opacity: 1; transform: scale(1.06); transition: opacity 0.08s ease, transform 0.35s var(--lg-spring); }
-.btn.is-pressed svg { transform: scale(0.86); transition: transform 0.12s ease-out; }
+.btn svg { transition: transform 0.28s var(--ease); }
+.btn.is-pressed::before { opacity: 1; transform: scale(1); transition: opacity 0.1s ease, transform 0.18s var(--ease); }
+.btn.is-pressed svg { transform: scale(0.9); transition: transform 0.12s ease-out; }
 
-/* ---------- Helsides glass (faner og bokmerker) ---------- */
+/* Hjemmesiden: bare knappene i baren (søkefeltet står midt på siden) */
+body.is-home .fold--field { grid-template-rows: 0fr; opacity: 0; }
+
+/* Liten bar når du blar nedover: bare adressen, midt på */
+body.compact .fold--buttons { grid-template-rows: 0fr; opacity: 0; }
+body.compact .bar { --lg-radius: 24px; }
+body.compact .field { height: 40px; gap: 0; justify-content: center; }
+body.compact .field__icon { width: 0; opacity: 0; }
+body.compact .field__text { text-align: center; font-size: 15px; }
+body.compact .field__progress { left: 14px; right: 14px; bottom: 1px; }
+
+/* Baren skjules mens søkesiden er åpen */
+body.searching .bar { opacity: 0; transform: translate(-50%, 30px); pointer-events: none; }
+
+/* ---------- Helsides glass (faner, bokmerker, innstillinger, søk) ---------- */
 .page {
   position: fixed; inset: 0;
   z-index: 6;
   background: var(--page-tint);
-  padding: calc(var(--inset-top) + 14px) 14px 0;
+  padding: calc(var(--inset-top) + 12px) 14px 0;
   display: flex; flex-direction: column;
   opacity: 0;
   transition: opacity 0.25s ease;
 }
+/* Mer dekning øverst, så overskriften alltid er lett å lese */
+.page::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0;
+  height: calc(var(--inset-top) + 140px);
+  background: linear-gradient(var(--page-top), transparent);
+  pointer-events: none;
+}
 .page[hidden] { display: none; }
 .page.is-open { opacity: 1; }
-.page__head {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 4px 4px 14px;
-}
+.page > * { position: relative; }
+.page__head { display: flex; align-items: center; min-height: 46px; padding: 0 4px 14px; }
 .page__head h1 {
   margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em;
-  text-shadow: var(--head-shadow, none);
+  transform: translateY(8px); opacity: 0;
+  transition: transform 0.4s var(--ease-soft), opacity 0.3s ease;
 }
-body.on-color .page__head h1 { --head-shadow: 0 2px 14px rgba(0, 0, 0, 0.25); }
-.round { width: 46px; height: 46px; --lg-radius: 999px; display: grid; place-items: center; transition: transform 0.4s var(--lg-spring); }
+.page.is-open .page__head h1 { transform: none; opacity: 1; }
+
+/* Runde knapper øverst til høyre: samme plass og størrelse som tannhjulet på hjemmesiden */
+.round { width: 46px; height: 46px; --lg-radius: 999px; display: grid; place-items: center; }
 .round > .lg__content { display: grid; place-items: center; }
 .round svg { width: 24px; height: 24px; filter: var(--icon-shadow); }
-.round:active { transform: scale(0.9); }
+.page__btn {
+  position: fixed !important;
+  top: calc(var(--inset-top) + 10px); right: 16px;
+  z-index: 3;
+  transform: rotate(-90deg) scale(0.6);
+  opacity: 0;
+  transition: transform 0.45s var(--ease-soft), opacity 0.25s ease;
+}
+.page.is-open .page__btn { transform: none; opacity: 1; }
+.page__btn:active { transform: scale(0.9) !important; transition: transform 0.15s ease; }
 
 .grid, .list {
   flex: 1;
   overflow-y: auto;
-  padding: 4px 2px var(--bottom-space, 170px);
-  -webkit-overflow-scrolling: touch;
+  padding: 4px 2px 170px;
 }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; }
-.list { display: flex; flex-direction: column; gap: 10px; }
+.list { display: flex; flex-direction: column; gap: 12px; }
 
 /* Hvert kort er sin egen glassflate */
 .card {
   --lg-radius: 26px;
   --tint: var(--card);
+  --tint-k: 1;
   text-align: left;
   opacity: 0;
-  transform: translateY(14px) scale(0.94);
-  transition: opacity 0.3s ease, transform 0.55s var(--lg-spring);
+  transform: translateY(12px) scale(0.96);
+  transition: opacity 0.3s ease, transform 0.45s var(--ease-soft);
 }
 .page.is-open .card { opacity: 1; transform: none; }
-.card:active { transform: scale(0.96) !important; transition: transform 0.15s ease; }
+.card:active { transform: scale(0.97) !important; transition: transform 0.15s ease; }
 .card.is-current .lg__shine { box-shadow: inset 0 0 0 2.5px var(--accent), inset 2px 2px 1px 0 var(--shine-a); }
 
 .tabcard { height: 176px; }
@@ -212,37 +256,76 @@ body.on-color .page__head h1 { --head-shadow: 0 2px 14px rgba(0, 0, 0, 0.25); }
 .rowcard > .lg__content { display: flex; align-items: center; gap: 12px; padding: 12px 10px 12px 12px; }
 .rowcard .card__text { flex: 1; min-width: 0; }
 .rowcard .card__title { margin-top: 0; -webkit-line-clamp: 1; }
-.empty {
-  --lg-radius: 26px; --tint: var(--card);
-  padding: 22px; text-align: center; font-size: 15px; color: var(--fg-soft);
-}
+.empty { padding: 22px; text-align: center; font-size: 15px; color: var(--fg-soft); }
 .empty > .lg__content { line-height: 1.5; }
 
-/* ---------- Menyen (tre prikker) ---------- */
-.scrim { position: fixed; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.15); opacity: 0; transition: opacity 0.3s ease; }
+/* ---------- Innstillinger ---------- */
+.setcard > .lg__content { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.set__line { display: flex; justify-content: space-between; font-size: 15px; font-weight: 500; }
+.set__line span:last-child { color: var(--fg-soft); }
+.set__btn { align-self: flex-start; padding: 8px 16px; border-radius: 999px; background: var(--press); font-size: 14px; font-weight: 600; }
+
+/* ---------- Søkesiden ---------- */
+.search-top { display: flex; align-items: center; gap: 10px; padding: 0 0 16px; }
+.searchfield {
+  flex: 1; height: 52px; --lg-radius: 999px; --tint-k: 1; --tint: var(--card);
+  transform: translateY(18px) scale(0.97);
+  transition: transform 0.45s var(--ease-soft);
+}
+.page.is-open .searchfield { transform: none; }
+.searchfield > .lg__content { height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 16px; }
+.searchfield__icon { width: 20px; height: 20px; flex: none; color: var(--fg-soft); }
+#searchInput {
+  flex: 1; min-width: 0; height: 100%;
+  border: 0; outline: 0; background: transparent;
+  font: inherit; font-size: 17px; font-weight: 500; color: var(--fg);
+  user-select: text; -webkit-user-select: text;
+}
+#searchInput::placeholder { color: var(--fg-soft); }
+.searchfield__clear { width: 36px; height: 36px; border-radius: 999px; display: grid; place-items: center; }
+.searchfield__clear[hidden] { display: none; }
+.searchfield__clear svg { width: 18px; height: 18px; }
+.searchfield { min-width: 0; }
+.cancel { flex: none; font-size: 16px; font-weight: 600; padding: 8px 2px 8px 2px; color: var(--accent); }
+
+.scard > .lg__content { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.scard[hidden] { display: none; }
+.scard__head { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600; color: var(--fg-soft); }
+.scard__head button { color: var(--accent); font-size: 14px; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  max-width: 100%;
+  padding: 9px 14px; border-radius: 999px;
+  background: var(--press);
+  font-size: 15px; font-weight: 500;
+  transition: transform 0.2s var(--ease);
+}
+.chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip b { color: var(--accent); font-weight: 600; }
+.chip:active { transform: scale(0.95); }
+.chips .none { color: var(--fg-soft); font-size: 14px; }
+
+/* ---------- Bakgrunn bak åpen meny ---------- */
+.scrim { position: fixed; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.08); opacity: 0; transition: opacity 0.2s ease; }
 .scrim.is-open { opacity: 1; }
 .scrim[hidden] { display: none; }
-.sheet {
-  position: fixed;
-  right: 12px; width: min(260px, calc(100vw - 24px));
-  z-index: 8;
-  --lg-radius: 26px;
-  transform-origin: 90% 100%;
-  opacity: 0;
-  transform: translateY(12px) scale(0.85);
-  transition: opacity 0.2s ease, transform 0.5s var(--lg-spring);
+
+/* ---------- Ny versjon ---------- */
+.update {
+  position: fixed; left: 10px; right: 10px; z-index: 9;
+  --lg-radius: 26px; --tint-k: 1; --tint: var(--card);
+  opacity: 0; transform: translateY(14px) scale(0.96);
+  transition: opacity 0.25s ease, transform 0.45s var(--ease-soft);
 }
-.sheet[hidden] { display: none; }
-.sheet.is-open { opacity: 1; transform: none; }
-.sheet > .lg__content { padding: 8px; }
-.menu { display: flex; flex-direction: column; }
-.menu__item {
-  display: flex; align-items: center; gap: 14px;
-  padding: 13px 12px; border-radius: 16px;
-  font-size: 16px; font-weight: 500; text-align: left;
-}
-.menu__item svg { width: 22px; height: 22px; }
-.menu__item:active { background: var(--press); }
+.update[hidden] { display: none; }
+.update.is-open { opacity: 1; transform: none; }
+.update > .lg__content { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 16px; }
+.update__text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; }
+.update__text span { color: var(--fg-soft); font-size: 12.5px; }
+.update__btn { padding: 9px 16px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 700; font-size: 14px; }
+.update__x { width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; }
+.update__x svg { width: 16px; height: 16px; }
 
 /* ---------- Toast ---------- */
 .toast {
@@ -252,46 +335,10 @@ body.on-color .page__head h1 { --head-shadow: 0 2px 14px rgba(0, 0, 0, 0.25); }
   background: rgba(28, 28, 30, 0.86); color: #fff;
   font-size: 14px; font-weight: 600;
   opacity: 0;
-  transition: opacity 0.2s ease, transform 0.35s var(--lg-spring);
+  transition: opacity 0.2s ease, transform 0.3s var(--ease);
   white-space: nowrap;
 }
 .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 .toast[hidden] { display: none; }
 
-/* ---------- Innstillinger ---------- */
-.setcard { opacity: 1; transform: none; }
-.setcard > .lg__content { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-.setcard:active { transform: none !important; }
-.set__title { font-size: 15px; font-weight: 700; }
-.seg { display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: var(--card); }
-.seg button {
-  flex: 1; padding: 9px 4px; border-radius: 999px;
-  font-size: 14px; font-weight: 600;
-  transition: background-color 0.2s ease, transform 0.35s var(--lg-spring);
-}
-.seg button:active { transform: scale(0.94); }
-.seg button.is-on { background: var(--press); box-shadow: inset 1.5px 1.5px 1px rgba(255,255,255,.5), 0 2px 8px rgba(0,0,0,.12); }
-.set__row { display: flex; flex-wrap: wrap; justify-content: space-between; font-size: 15px; font-weight: 500; }
-.set__row b { font-weight: 600; color: var(--fg-soft); }
-.set__row input { width: 100%; margin-top: 8px; accent-color: var(--accent); }
-.set__reset { align-self: flex-start; padding: 8px 16px; border-radius: 999px; background: var(--card); font-size: 14px; font-weight: 600; }
-.set__line { display: flex; justify-content: space-between; font-size: 15px; font-weight: 500; }
-.set__line span:last-child { color: var(--fg-soft); }
-.page .list > .setcard { flex: none; }
-
-/* ---------- Ny versjon ---------- */
-.update {
-  position: fixed; left: 10px; right: 10px; z-index: 9;
-  --lg-radius: 26px;
-  opacity: 0; transform: translateY(14px) scale(0.94);
-  transition: opacity 0.25s ease, transform 0.5s var(--lg-spring);
-}
-.update[hidden] { display: none; }
-.update.is-open { opacity: 1; transform: none; }
-.update > .lg__content { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 16px; }
-.update__text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; }
-.update__text span { color: var(--fg-soft); font-size: 12.5px; }
-.update__btn { padding: 9px 16px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 700; font-size: 14px; }
-.update__btn:active { transform: scale(0.94); }
-.update__x { width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; }
-.update__x svg { width: 16px; height: 16px; }
+.measure { position: absolute; visibility: hidden; white-space: nowrap; font-size: 15px; font-weight: 500; left: -9999px; top: 0; }
