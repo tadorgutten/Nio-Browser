@@ -89,7 +89,7 @@
         overflow: 'hidden', isolation: 'isolate', background: 'transparent',
         'box-shadow': 'none', opacity: '1', transform: 'none',
         '-webkit-backdrop-filter': bf, 'backdrop-filter': bf,
-        filter: c.distortion > 0 ? 'url(#' + FILTER + ')' : 'none',
+        filter: c.distortion > 0 && !r[6] ? 'url(#' + FILTER + ')' : 'none',   // r[6]: bare blur, ingen forvrengning
         'pointer-events': 'none',
       });
     }

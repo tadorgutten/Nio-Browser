@@ -1,95 +1,89 @@
 /* =========================================================
-   Nio Browser – hjemmesiden (pastell)
+   Nio Browser – hjemmesiden: pastellfarger som glir over i hverandre,
+   hvitt søkefelt og snarveier (som Samsung Internet)
    ========================================================= */
 :root {
   --inset-top: 24px;     /* settes fra Android */
-  --ease-soft: cubic-bezier(0.25, 1, 0.4, 1);
-  --text: #3a2a22;
-  --text-soft: rgba(58, 42, 34, 0.6);
-  --glass: rgba(255, 255, 255, 0.42);
+  --text: #1c1c1e;
+  color-scheme: light;
   font-family: ui-sans-serif, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; min-height: 100%; }
-/* Bakgrunnsfargen brukes også av baren til å velge svart eller hvit tekst */
-body { min-height: 100vh; color: var(--text); overflow-x: hidden; background-color: #fff0e4; }
+/* Lys bakgrunnsfarge: baren og statuslinjen velger mørke ikoner */
+body { min-height: 100vh; color: var(--text); overflow-x: hidden; background-color: #eadff3; }
 
-/* ---------- Bakgrunn: rolig pastell-"mesh" ---------- */
-.bg { position: fixed; inset: 0; overflow: hidden; z-index: 0;
-  background: linear-gradient(165deg, #fff6ea 0%, #ffe9d6 34%, #ffdcc8 66%, #fff1dc 100%); }
-.blob { position: absolute; width: 90vmax; height: 90vmax; border-radius: 50%; opacity: 0.7; will-change: transform; }
-.b1 { background: radial-gradient(circle, rgba(255, 200, 150, 0.85) 0%, rgba(255, 200, 150, 0) 62%); top: -35vmax; left: -30vmax; animation: drift1 40s ease-in-out infinite alternate; }
-.b2 { background: radial-gradient(circle, rgba(255, 186, 170, 0.75) 0%, rgba(255, 186, 170, 0) 60%); bottom: -40vmax; right: -35vmax; animation: drift2 46s ease-in-out infinite alternate; }
-.b3 { background: radial-gradient(circle, rgba(255, 226, 160, 0.8) 0%, rgba(255, 226, 160, 0) 60%); top: 20vh; left: -45vmax; animation: drift3 54s ease-in-out infinite alternate; }
-.b4 { background: radial-gradient(circle, rgba(255, 210, 190, 0.8) 0%, rgba(255, 210, 190, 0) 58%); top: 5vh; right: -50vmax; animation: drift4 49s ease-in-out infinite alternate; }
-@keyframes drift1 { to { transform: translate(28vw, 22vh) scale(1.15); } }
-@keyframes drift2 { to { transform: translate(-30vw, -26vh) scale(1.1); } }
-@keyframes drift3 { to { transform: translate(40vw, -10vh) scale(0.9); } }
-@keyframes drift4 { to { transform: translate(-35vw, 30vh) scale(1.2); } }
-.grain {
-  position: absolute; inset: 0; opacity: 0.06; mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-@media (prefers-color-scheme: dark) {
-  :root { --text: #fff1e6; --text-soft: rgba(255, 241, 230, 0.65); --glass: rgba(255, 255, 255, 0.12); }
-  body { background-color: #33261f; }
-  .bg { background: linear-gradient(165deg, #2c231e 0%, #3a2a22 36%, #45302a 68%, #4a3726 100%); }
-  .blob { opacity: 0.35; }
+/* ---------- Bakgrunn: myke pastellfarger ---------- */
+.bg {
+  position: fixed; inset: -10%; z-index: 0;
+  background:
+    radial-gradient(60% 40% at 10% 8%, #e6d9f7 0%, transparent 70%),
+    radial-gradient(55% 38% at 92% 14%, #c9cdf2 0%, transparent 72%),
+    radial-gradient(50% 30% at 30% 30%, #dcb9f0 0%, transparent 70%),
+    radial-gradient(45% 26% at 4% 56%, #f2b3e2 0%, transparent 70%),
+    radial-gradient(40% 22% at 0% 66%, #a9b9f3 0%, transparent 70%),
+    radial-gradient(70% 34% at 60% 62%, #e9cbe0 0%, transparent 72%),
+    radial-gradient(70% 34% at 18% 92%, #f4ac80 0%, transparent 72%),
+    radial-gradient(60% 30% at 96% 90%, #f5bccd 0%, transparent 70%),
+    linear-gradient(175deg, #e4dcf4 0%, #d9c3ef 28%, #e8cbe6 55%, #f3c6b4 82%, #f2b99c 100%);
+  filter: blur(18px) saturate(105%);
 }
 
-/* ---------- Glass ---------- */
-.lg {
-  position: relative;
-  border-radius: 999px;
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(10px) saturate(150%);
-  backdrop-filter: blur(10px) saturate(150%);
-  box-shadow: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.6), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.4),
-    0 6px 18px rgba(160, 90, 40, 0.12);
-  transition: transform 0.3s var(--ease-soft);
-}
-.lg:active { transform: scale(0.95); }
-
-/* ---------- Innstillinger-knappen ---------- */
-.top {
+/* ---------- Innstillinger-knappen (hvit) ---------- */
+.settings {
   position: fixed; z-index: 5;
-  top: calc(var(--inset-top) + 10px); right: 16px; left: 16px;
-  display: flex; justify-content: space-between; align-items: center;
+  top: calc(var(--inset-top) + 10px); right: 16px;
+  width: 46px; height: 46px; border-radius: 999px;
+  display: grid; place-items: center;
+  background: #fff; color: var(--text);
+  box-shadow: 0 2px 10px rgba(90, 60, 120, 0.12);
+  transition: transform 0.2s ease;
 }
-.icon-btn { width: 46px; height: 46px; display: grid; place-items: center; color: var(--text); text-decoration: none; }
-.icon-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.settings:active { transform: scale(0.92); }
+.settings svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-/* ---------- Midten: logo, hilsen, navn og søkefelt ---------- */
-.hero {
+/* ---------- Søkefelt og snarveier ---------- */
+.main {
   position: relative; z-index: 1;
-  min-height: 100vh;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: calc(var(--inset-top) + 40px) 22px 34vh;   /* litt over midten */
-  text-align: center;
+  padding: calc(var(--inset-top) + 18vh) 18px 120px;
+  display: flex; flex-direction: column; align-items: center;
 }
-.logo { width: 92px; height: 92px; border-radius: 30px; display: grid; place-items: center; margin-bottom: 16px; }
-.logo:active { transform: none; }
-.logo svg { width: 80px; height: 80px; filter: drop-shadow(0 4px 10px rgba(200, 110, 60, 0.3)); }
-.greeting { margin: 0 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-soft); }
-.hero h1 { margin: 0 0 26px; font-size: clamp(36px, 10.5vw, 48px); font-weight: 800; letter-spacing: -0.03em; }
-
 .search {
-  width: min(100%, 420px); height: 56px;
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  padding: 0 22px;
+  width: min(100%, 440px); height: 50px;
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 999px;
+  background: #fff;
   color: var(--text); text-decoration: none;
   font-size: 17px; font-weight: 600;
+  box-shadow: 0 2px 12px rgba(90, 60, 120, 0.1);
+  transition: transform 0.2s ease;
 }
-.search svg { width: 21px; height: 21px; position: absolute; left: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.search span { color: var(--text); opacity: 0.85; }
+.search:active { transform: scale(0.98); }
+.search svg { position: absolute; left: 18px; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
-/* ---------- Bakgrunnsbilde (solnedgang) – ingenting over ---------- */
-body { background-color: #3a2238; }
-.bg { background: #3a2238 url("bg.jpg") center / cover no-repeat !important; }
-.blob, .grain { display: none; }
-:root { --text: #2a1622; --text-soft: rgba(42, 22, 34, 0.7); --glass: rgba(255, 255, 255, 0.28); }
-@media (prefers-color-scheme: dark) {
-  :root { --text: #2a1622; --text-soft: rgba(42, 22, 34, 0.7); --glass: rgba(255, 255, 255, 0.28); }
-  body { background-color: #3a2238; }
+.shortcuts {
+  width: min(100%, 440px);
+  margin-top: 40px;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  row-gap: 22px;
+}
+.tile { display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; color: var(--text); min-width: 0; }
+.tile__icon {
+  width: 54px; height: 54px; border-radius: 17px;
+  display: grid; place-items: center; overflow: hidden;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(90, 60, 120, 0.12);
+  transition: transform 0.2s ease;
+}
+.tile:active .tile__icon { transform: scale(0.92); }
+.tile__icon img { width: 34px; height: 34px; border-radius: 8px; object-fit: contain; }
+.tile__icon.is-letter { color: #fff; font-size: 23px; font-weight: 700; }
+.tile__icon.is-add { background: rgba(255, 255, 255, 0.55); color: #6b6b72; }
+.tile__icon.is-add svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.tile__label {
+  max-width: 100%; padding: 0 2px;
+  font-size: 13px; font-weight: 500; line-height: 1.2; text-align: center;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }

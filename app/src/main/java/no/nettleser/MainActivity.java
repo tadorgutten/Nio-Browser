@@ -79,7 +79,6 @@ public class MainActivity extends Activity {
 
     private final List<WebView> tabs = new ArrayList<>();
     private int current = -1;
-    private final List<String[]> bookmarks = new ArrayList<>(); // {title, url}
 
     private boolean uiReady = false, sheetOpen = false;
     private int progress = 100;
@@ -142,7 +141,6 @@ public class MainActivity extends Activity {
             ic.setSystemBarsAppearance(night ? 0 : light, light);
         }
 
-        loadBookmarks();
         restoreTabs();
 
         if (Build.VERSION.SDK_INT >= 33) {
@@ -222,6 +220,15 @@ public class MainActivity extends Activity {
                 "document.documentElement.style.setProperty('--inset-top','" + cssTop + "px')", null);
         pushHomeInsets(web());
         pushGlass(web());
+        updateBarIcons();
+    }
+
+    /** Mørke ikoner i statuslinjen i lys modus og på den lyse hjemmesiden. */
+    private void updateBarIcons() {
+        WindowInsetsController ic = getWindow().getInsetsController();
+        if (ic == null) return;
+        int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        ic.setSystemBarsAppearance(!isNight() || onHome() ? light : 0, light);
     }
 
     // ---------------------------------------------------------------------
@@ -258,8 +265,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void home() { runOnUiThread(() -> load(HOME)); }
         @JavascriptInterface public void reload() { runOnUiThread(() -> { WebView w = web(); if (w != null) w.reload(); }); }
         @JavascriptInterface public void stop() { runOnUiThread(() -> { WebView w = web(); if (w != null) w.stopLoading(); }); }
-        @JavascriptInterface public void toggleBookmark() { runOnUiThread(MainActivity.this::toggleBookmark); }
-        @JavascriptInterface public void removeBookmark(String url) { runOnUiThread(() -> { removeBookmarkUrl(url); pushState(); }); }
+        @JavascriptInterface public String getBookmarks() { return bookmarksJson(); }
+        @JavascriptInterface public void saveBookmarks(String json) { runOnUiThread(() -> MainActivity.this.saveBookmarks(json)); }
+        @JavascriptInterface public void shareText(String text) { runOnUiThread(() -> MainActivity.this.shareText(text)); }
         @JavascriptInterface public void newTab() { runOnUiThread(() -> MainActivity.this.newTab(HOME)); }
         @JavascriptInterface public void switchTab(int i) { runOnUiThread(() -> showTab(i)); }
         @JavascriptInterface public void closeTab(int i) { runOnUiThread(() -> MainActivity.this.closeTab(i)); }
@@ -428,7 +436,6 @@ public class MainActivity extends Activity {
             s.put("canForward", w != null && w.canGoForward());
             s.put("progress", progress);
             s.put("loading", loading);
-            s.put("bookmarked", indexOfBookmark(url) >= 0);
             s.put("isHome", onHome());
             s.put("version", BuildConfig.VERSION_NAME);
             JSONArray t = new JSONArray();
@@ -444,14 +451,6 @@ public class MainActivity extends Activity {
             }
             s.put("tabs", t);
             s.put("current", current);
-            JSONArray b = new JSONArray();
-            for (String[] bm : bookmarks) {
-                JSONObject o = new JSONObject();
-                o.put("title", bm[0]);
-                o.put("url", bm[1]);
-                b.put(o);
-            }
-            s.put("bookmarks", b);
             ui.evaluateJavascript("window.__state && window.__state(" + s + ")", null);
         } catch (JSONException ignored) { }
     }
@@ -494,6 +493,10 @@ public class MainActivity extends Activity {
                     if (uiReady) ui.evaluateJavascript("window.__openSettings && __openSettings()", null);
                     return true;
                 }
+                if (HOME_HOST.equals(uri.getHost()) && "/bookmarks".equals(uri.getPath())) {
+                    if (uiReady) ui.evaluateJavascript("window.__openBookmarks && __openBookmarks()", null);
+                    return true;
+                }
                 if (HOME_HOST.equals(uri.getHost()) && "/search".equals(uri.getPath())) {
                     if (uiReady) ui.evaluateJavascript("window.__openSearch && __openSearch()", null);
                     return true;
@@ -517,6 +520,10 @@ public class MainActivity extends Activity {
                 Uri u = request.getUrl();
                 if (!HOME_HOST.equals(u.getHost())) return null;
                 String path = u.getPath() == null ? "/" : u.getPath();
+                if (path.equals("/bookmarks.json")) {
+                    return new WebResourceResponse("application/json", "utf-8",
+                            new ByteArrayInputStream(bookmarksJson().getBytes(StandardCharsets.UTF_8)));
+                }
                 if (path.equals("/") || path.isEmpty()) path = "/home.html";
                 else if (!path.contains(".")) path = path + ".html";
                 if (path.contains("..")) return null;
@@ -717,44 +724,40 @@ public class MainActivity extends Activity {
     // Bokmerker og lagring
     // ---------------------------------------------------------------------
 
-    private int indexOfBookmark(String url) {
-        for (int i = 0; i < bookmarks.size(); i++) if (bookmarks.get(i)[1].equals(url)) return i;
-        return -1;
+    /** Bokmerker og mapper: {items:[{id,type:"bm"|"folder",title,url,icon,parent,added}], sort}. Eies av bar.js. */
+    private String bookmarksJson() {
+        String json = prefs().getString("bm2", null);
+        if (json != null) return json;
+        // Gamle bokmerker (bare tittel og adresse) flyttes over
+        JSONObject root = new JSONObject();
+        try {
+            JSONArray items = new JSONArray();
+            JSONArray old = new JSONArray(prefs().getString("bookmarks", "[]"));
+            long now = System.currentTimeMillis();
+            for (int i = 0; i < old.length(); i++) {
+                JSONArray b = old.getJSONArray(i);
+                items.put(new JSONObject().put("id", "old" + i).put("type", "bm").put("title", b.getString(0))
+                        .put("url", b.getString(1)).put("added", now - i));
+            }
+            root.put("items", items).put("sort", "custom");
+        } catch (JSONException ignored) { }
+        return root.toString();
     }
 
-    private void toggleBookmark() {
-        WebView w = web();
-        if (w == null || w.getUrl() == null) return;
-        String url = w.getUrl();
-        int i = indexOfBookmark(url);
-        if (i >= 0) bookmarks.remove(i);
-        else bookmarks.add(0, new String[]{w.getTitle() != null ? w.getTitle() : url, url});
-        saveBookmarks();
-        pushState();
+    private void saveBookmarks(String json) {
+        prefs().edit().putString("bm2", json).apply();
+        // Hjemmesiden viser bokmerkene som snarveier: oppdater den
+        for (WebView w : tabs) if (isHomeUrl(w.getUrl())) w.evaluateJavascript("window.__nioRefresh && __nioRefresh()", null);
     }
 
-    private void removeBookmarkUrl(String url) {
-        int i = indexOfBookmark(url);
-        if (i >= 0) { bookmarks.remove(i); saveBookmarks(); }
+    private void shareText(String text) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        startActivity(Intent.createChooser(send, null));
     }
 
     private SharedPreferences prefs() { return getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
-
-    private void saveBookmarks() {
-        JSONArray a = new JSONArray();
-        for (String[] b : bookmarks) a.put(new JSONArray().put(b[0]).put(b[1]));
-        prefs().edit().putString("bookmarks", a.toString()).apply();
-    }
-
-    private void loadBookmarks() {
-        try {
-            JSONArray a = new JSONArray(prefs().getString("bookmarks", "[]"));
-            for (int i = 0; i < a.length(); i++) {
-                JSONArray b = a.getJSONArray(i);
-                bookmarks.add(new String[]{b.getString(0), b.getString(1)});
-            }
-        } catch (JSONException ignored) { }
-    }
 
     private void saveTabs() {
         JSONArray a = new JSONArray();

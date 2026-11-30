@@ -166,7 +166,7 @@ body.compact .field__text { text-align: center; font-size: 14px; }
 body.compact .field__progress { left: 14px; right: 14px; bottom: 1px; }
 
 /* Baren skjules mens søkesiden er åpen */
-body.searching .bar, body.tabs-open .bar { opacity: 0; transform: translate(-50%, 30px); pointer-events: none; }
+body.page-open .bar, body.searching .bar, body.tabs-open .bar { opacity: 0; transform: translate(-50%, 30px); pointer-events: none; }
 
 /* ---------- Helsides glass (faner, bokmerker, innstillinger, søk) ---------- */
 .page {
@@ -260,7 +260,7 @@ body.searching .bar, body.tabs-open .bar { opacity: 0; transform: translate(-50%
 .empty > .lg__content { line-height: 1.5; }
 
 /* ---------- Innstillinger ---------- */
-.setcard > .lg__content { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.setcard { padding: 16px 18px; display: flex; flex-direction: column; gap: 16px; }
 .set__line { display: flex; justify-content: space-between; font-size: 15px; font-weight: 500; }
 .set__line span:last-child { color: var(--fg-soft); }
 .set__btn { align-self: flex-start; padding: 8px 16px; border-radius: 999px; background: var(--press); font-size: 14px; font-weight: 600; }
@@ -477,3 +477,149 @@ body.selecting .tabs-foot { opacity: 0; transform: translateY(30px); pointer-eve
 .confirm { --tint: var(--confirm-bg, rgba(255, 255, 255, 0.88)); }
 body.tone-dark .confirm { --confirm-bg: rgba(40, 40, 46, 0.9); }
 body.confirming .tabs-foot { opacity: 0; transform: translateY(30px); pointer-events: none; }
+
+/* =========================================================
+   Hjemmesiden: helt hvit bar med svarte ikoner (ingen glass)
+   ========================================================= */
+.bar { transition: width 0.45s var(--ease-soft), border-radius 0.45s var(--ease-soft), bottom 0.45s var(--ease-soft),
+  opacity 0.25s ease, transform 0.35s var(--ease-soft); }
+body.is-home .bar {
+  --lg-radius: 0px; --tint: #fff; --tint-k: 1; --shine-a: transparent; --shine-b: transparent;
+  --fg: #1c1c1e; --fg-soft: rgba(28, 28, 30, 0.5); --icon-shadow: none; --press: rgba(0, 0, 0, 0.06);
+  width: 100vw; bottom: 0;
+  box-shadow: 0 -0.5px 0 rgba(0, 0, 0, 0.06);
+}
+body.is-home .bar > .lg__content { padding-bottom: calc(var(--inset-bottom) + 4px); }
+.pop { color: var(--fg); }
+body.is-home #menuPop {
+  --tint: #fff; --tint-k: 1; --shine-a: transparent; --shine-b: transparent;
+  --fg: #1c1c1e; --press: rgba(0, 0, 0, 0.06); --icon-shadow: none;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+}
+body.is-home .not-home { display: none; }
+
+/* =========================================================
+   Lyse sider som Samsung (innstillinger, faner, bokmerker):
+   lys bakgrunn med litt blur fra siden under, hvite kort
+   ========================================================= */
+.page--light {
+  --fg: #111114; --fg-soft: rgba(17, 17, 20, 0.5); --icon-shadow: none; --press: rgba(0, 0, 0, 0.06);
+  --card: #fff; --tint: #fff; --shine-a: transparent; --shine-b: transparent;
+  --lg-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  --page-tint: rgba(241, 241, 245, 0.84); --page-top: rgba(241, 241, 245, 0.92);
+  color: var(--fg);
+}
+.page--light .lg { --tint-k: 1; }
+.page--light .tabs-pill, .page--light .round--big, .page--light .select-bar, .page--light .pop, .page--light .duo {
+  --lg-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+}
+.page--light .tabrow.is-current .lg__shine { box-shadow: inset 0 0 0 2.5px var(--accent); }
+body .page--light .confirm { --confirm-bg: #fff; }
+.page--light .pop--tabs { bottom: calc(var(--inset-bottom) + 80px); }
+
+/* Mindre bunnmeny og +-knapp (samme høyde som baren) */
+.tabs-foot { bottom: calc(var(--inset-bottom) + 6px); gap: 12px; }
+.tabs-pill > .lg__content { padding: 4px 8px; }
+.tabs-pill .btn { width: 58px; height: 44px; }
+.tabs-pill .btn svg { width: 24px; height: 24px; }
+.round--big { width: 52px; height: 52px; }
+.round--big svg { width: 25px; height: 25px; }
+.select-bar { bottom: calc(var(--inset-bottom) + 6px); }
+
+/* Hvite grupper med rader */
+.group { flex: none; background: #fff; border-radius: 26px; overflow: hidden; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03); }
+.group.empty { padding: 22px; text-align: center; font-size: 15px; line-height: 1.5; color: var(--fg-soft); }
+.bmlist { gap: 12px; padding-bottom: 150px; }
+.bmrow {
+  position: relative; width: 100%;
+  display: flex; align-items: center; gap: 16px;
+  min-height: 64px; padding: 0 16px;
+  font-size: 17px; text-align: left; color: var(--fg);
+  transition: background-color 0.12s ease;
+}
+.bmrow + .bmrow::before { content: ''; position: absolute; top: 0; left: 66px; right: 18px; height: 1px; background: rgba(0, 0, 0, 0.08); }
+.bmrow:active { background: rgba(0, 0, 0, 0.04); }
+.bmrow__icon { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 7px; overflow: hidden; }
+.bmrow__icon svg { width: 26px; height: 26px; }
+.bmrow__icon img { width: 34px; height: 34px; object-fit: contain; }
+.bmrow__icon.is-letter { color: #fff; font-size: 16px; font-weight: 800; }
+.bmrow__title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bmrow .check { display: none; }
+body.bm-selecting .bmlist .bmrow .check { display: grid; }
+.bmrow.is-picked { margin: 6px 8px; width: calc(100% - 16px); border-radius: 16px; background: rgba(0, 0, 0, 0.06); }
+.bmrow.is-picked + .bmrow::before, .bmrow.is-picked::before { display: none; }
+.bmrow.is-add .bmrow__icon { color: #2ea05a; }
+body.bm-selecting #bmFoot { opacity: 0; transform: translateY(30px); pointer-events: none; }
+
+.crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 20px; }
+.crumbs button { font-size: 16px; color: var(--fg-soft); }
+.crumbs .is-here { color: var(--accent); font-weight: 600; }
+.crumbs__sep { color: var(--fg-soft); font-size: 18px; }
+
+/* Små menyer nederst til venstre på bokmerkesiden */
+.pop--foot { transform-origin: 12% 100%; }
+.pop__item.is-on { color: var(--accent); font-weight: 700; }
+
+/* Undersider: Velg posisjon og Rediger bokmerke */
+.subpage {
+  position: fixed; inset: 0; z-index: 8;
+  background: rgba(242, 242, 246, 0.98);
+  padding: calc(var(--inset-top) + 12px) 16px 0;
+  display: flex; flex-direction: column;
+  opacity: 0; transform: translateX(28px);
+  transition: opacity 0.22s ease, transform 0.35s var(--ease-soft);
+}
+.subpage.is-open { opacity: 1; transform: none; }
+.subpage[hidden] { display: none; }
+.subpage .tabs-head h1 { padding-left: 4px; }
+.subpage .list { gap: 0; padding-bottom: 120px; }
+.form { padding: 20px 20px 10px; display: flex; flex-direction: column; gap: 22px; }
+.form label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #3e6fd8; }
+.form input {
+  border: 0; border-bottom: 1.5px solid rgba(0, 0, 0, 0.22); outline: 0; background: transparent;
+  font: inherit; font-size: 18px; color: var(--fg); padding: 6px 0 8px;
+  user-select: text; -webkit-user-select: text;
+}
+.form input:focus { border-bottom: 2px solid var(--fg); }
+.group-label { padding: 22px 20px 10px; font-size: 15px; font-weight: 600; color: var(--fg-soft); }
+
+/* Avbryt | Velg / Lagre */
+.duo { position: fixed; left: 50%; bottom: calc(var(--inset-bottom) + 12px); transform: translateX(-50%); --lg-radius: 999px; }
+.duo > .lg__content { display: flex; align-items: center; padding: 4px 8px; }
+.duo button { min-width: 112px; height: 48px; border-radius: 999px; font-size: 18px; font-weight: 700; }
+.duo button:active { background: var(--press); }
+.duo span { width: 1px; height: 22px; background: rgba(0, 0, 0, 0.15); }
+
+/* Dialoger: Opprett mappe, Endre mappenavn, Slett */
+.dialog {
+  position: fixed; inset: 0; z-index: 30;
+  display: flex; align-items: flex-end;
+  padding: 0 12px calc(var(--inset-bottom) + 12px);
+  background: rgba(0, 0, 0, 0.28);
+  opacity: 0; transition: opacity 0.2s ease;
+}
+.dialog.is-open { opacity: 1; }
+.dialog[hidden] { display: none; }
+.dialog__card {
+  width: 100%; background: #fff; color: #111114;
+  border-radius: 32px; padding: 26px 28px 12px;
+  transform: translateY(30px); transition: transform 0.35s var(--ease-soft);
+}
+.dialog.is-open .dialog__card { transform: none; }
+.dialog h2 { margin: 0 0 18px; font-size: 19px; font-weight: 700; }
+.dialog p { margin: 0 0 18px; font-size: 17px; line-height: 1.4; }
+.dialog input {
+  width: 100%; margin-bottom: 22px; padding: 6px 0 8px;
+  border: 0; border-bottom: 2px solid #111; outline: 0; background: transparent;
+  font: inherit; font-size: 19px; color: #111;
+  user-select: text; -webkit-user-select: text;
+}
+.dialog .confirm__btns button { color: #111114; }
+.dialog .confirm__btns button.danger { color: #d93a2e; }
+.dialog .confirm__btns button:disabled { color: rgba(0, 0, 0, 0.3); }
+.dialog .confirm__btns span { background: rgba(0, 0, 0, 0.2); opacity: 1; }
+.dialog .confirm__btns button:active { background: rgba(0, 0, 0, 0.05); }
+#bmActions { width: calc(100vw - 24px); }
+#bmActions > .lg__content { justify-content: space-around; padding: 8px 6px; }
+#bmActions .sel-act { min-width: 0; flex: 1; }
+body.sub-open #bmActions, body.sub-open #bmFoot { opacity: 0; pointer-events: none; }

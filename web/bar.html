@@ -42,7 +42,7 @@
   </section>
 
   <!-- ===== Side: faner ===== -->
-  <section class="page page--tabs" id="tabsPage" data-page hidden>
+  <section class="page page--light page--tabs" id="tabsPage" data-page hidden>
     <!-- Vanlig toppfelt -->
     <header class="tabs-head" id="tabsHead">
       <button class="icon-plain" id="tabsBack" aria-label="Tilbake">
@@ -118,24 +118,83 @@
     </div>
   </section>
 
-  <!-- ===== Side: bokmerker ===== -->
-  <section class="page" id="bookmarksPage" data-page hidden>
-    <header class="page__head"><h1>Bokmerker</h1></header>
-    <button class="lg round page__btn" id="addBookmarkBtn" aria-label="Legg til denne siden">
-      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
-    <div class="list" id="bookmarkList"></div>
+  <!-- ===== Side: bokmerker (som Samsung) ===== -->
+  <section class="page page--light page--bm" id="bookmarksPage" data-page hidden>
+    <header class="tabs-head" id="bmHead">
+      <button class="icon-plain" id="bmBack" aria-label="Tilbake"><svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
+      <h1>Bokmerker</h1>
+    </header>
+    <header class="tabs-head tabs-head--select" id="bmSelectHead" hidden>
+      <button class="selall" id="bmSelectAll"><span class="check"></span><small>Alle</small></button>
+      <h1 id="bmSelectCount">0 ble valgt</h1>
+      <button class="text-btn" id="bmSelectCancel">Avbryt</button>
+    </header>
+
+    <div class="lg tab-search" id="bmSearch" hidden>
+      <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>
+      <input id="bmFilter" type="text" placeholder="Søk i bokmerker" autocomplete="off">
+    </div>
+
+    <div class="list bmlist" id="bookmarkList"></div>
+
+    <!-- Bunn: meny til venstre, søk til høyre -->
+    <div class="tabs-foot" id="bmFoot">
+      <nav class="lg tabs-pill">
+        <button class="btn" id="bmMoreBtn" aria-label="Mer"><svg viewBox="0 0 24 24" class="dots"><circle cx="12" cy="5.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.5" r="1.6"/></svg></button>
+        <button class="btn" id="bmSearchBtn" aria-label="Søk i bokmerker"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg></button>
+      </nav>
+    </div>
+
+    <!-- Bunn når noe er valgt (knappene lages i bar.js) -->
+    <nav class="lg select-bar" id="bmActions" hidden></nav>
+
+    <div class="lg pop pop--foot" id="bmMenu" hidden>
+      <button class="pop__item" data-bm="edit">Rediger</button>
+      <button class="pop__item" data-bm="sort">Sorter</button>
+      <button class="pop__item" data-bm="folder">Opprett mappe</button>
+    </div>
+    <div class="lg pop pop--foot pop--sort" id="bmSortMenu" hidden>
+      <button class="pop__item" data-sort="custom">Tilpass</button>
+      <button class="pop__item" data-sort="new">Nyeste først</button>
+      <button class="pop__item" data-sort="old">Eldste først</button>
+      <button class="pop__item" data-sort="az">Navn (A til Å)</button>
+      <button class="pop__item" data-sort="za">Navn (Å til A)</button>
+    </div>
+
+    <!-- Velg posisjon (Flytt) -->
+    <div class="subpage" id="pickPage" hidden>
+      <header class="tabs-head"><h1>Velg posisjon</h1></header>
+      <div class="list"><div class="group" id="pickList"></div></div>
+      <nav class="lg duo">
+        <button id="pickCancel">Avbryt</button><span></span><button id="pickOk">Velg</button>
+      </nav>
+    </div>
+
+    <!-- Rediger bokmerke -->
+    <div class="subpage" id="editPage" hidden>
+      <header class="tabs-head"><h1>Rediger bokmerke</h1></header>
+      <div class="list">
+        <div class="group form">
+          <label>Navn<input id="editTitle" type="text" autocomplete="off"></label>
+          <label>Nettadresse<input id="editUrl" type="url" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        </div>
+        <div class="group-label">Posisjon</div>
+        <div class="group"><button class="bmrow" id="editFolder"><span class="bmrow__icon"></span><span class="bmrow__title"></span></button></div>
+      </div>
+      <nav class="lg duo">
+        <button id="editCancel">Avbryt</button><span></span><button id="editSave">Lagre</button>
+      </nav>
+    </div>
   </section>
 
   <!-- ===== Side: innstillinger ===== -->
-  <section class="page" id="settingsPage" data-page hidden>
-    <header class="page__head"><h1>Innstillinger</h1></header>
-    <!-- X-en står nøyaktig der tannhjulet på hjemmesiden står -->
-    <button class="lg round page__btn" id="settingsClose" aria-label="Lukk">
-      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
+  <section class="page page--light" id="settingsPage" data-page hidden>
+    <header class="tabs-head">
+      <button class="icon-plain" id="settingsClose" aria-label="Tilbake"><svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
+      <h1>Innstillinger</h1>
+    </header>
     <div class="list">
-      <div class="lg card setcard">
+      <div class="group setcard">
         <div class="set__line"><span>Søkemotor</span><span>Google</span></div>
         <div class="set__line"><span>Tema</span><span>Følger telefonen</span></div>
         <div class="set__line"><span>Versjon</span><span id="versionText">Nio Browser</span></div>
@@ -148,6 +207,7 @@
   <div class="lg pop pop--bar" id="menuPop" hidden>
     <button class="pop__item" data-act="newTab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ny fane</button>
     <button class="pop__item" data-act="reload"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Last inn på nytt</button>
+    <button class="pop__item not-home" data-act="bookmark"><svg viewBox="0 0 24 24"><path d="M7.5 4h9A1.5 1.5 0 0 1 18 5.5V20l-6-4-6 4V5.5A1.5 1.5 0 0 1 7.5 4z"/></svg><span id="bookmarkLabel">Legg til bokmerke</span></button>
     <button class="pop__item" data-act="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>Innstillinger</button>
     <button class="pop__item" data-act="share"><svg viewBox="0 0 24 24"><path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"/></svg>Del siden</button>
   </div>
@@ -201,6 +261,22 @@
     <div class="update__text"><b>Ny versjon av Nio Browser</b><span id="updateName"></span></div>
     <button class="update__btn" id="updateBtn">Oppdater</button>
     <button class="update__x" id="updateX" aria-label="Senere"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+
+  <!-- Felles: skrive inn et navn (Opprett mappe / Endre mappenavn) -->
+  <div class="dialog" id="dlg" hidden>
+    <div class="dialog__card">
+      <h2 id="dlgTitle"></h2>
+      <input id="dlgInput" type="text" autocomplete="off">
+      <div class="confirm__btns"><button id="dlgNo">Avbryt</button><span></span><button id="dlgYes"></button></div>
+    </div>
+  </div>
+  <!-- Felles: bekreft (Slett) -->
+  <div class="dialog" id="ask" hidden>
+    <div class="dialog__card">
+      <p id="askText"></p>
+      <div class="confirm__btns"><button id="askNo">Avbryt</button><span></span><button id="askYes" class="danger"></button></div>
+    </div>
   </div>
 
   <div class="toast" id="toast" hidden></div>
